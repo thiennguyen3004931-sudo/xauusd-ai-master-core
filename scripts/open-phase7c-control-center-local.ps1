@@ -1,6 +1,7 @@
 param(
   [string]$BridgeTask = "XAUUSD-Phase7B-Bridge",
   [string]$WebTask = "XAUUSD-Phase7B-Web",
+  [string]$FallbackBridgeTask = "XAUUSD-Phase7C-Bridge",
   [int]$WebPort = 5717,
   [int]$ApiPort = 3711,
   [switch]$Elevated
@@ -43,6 +44,7 @@ function Restart-Elevated {
     "-File", ('"{0}"' -f $PSCommandPath),
     "-BridgeTask", ('"{0}"' -f $BridgeTask),
     "-WebTask", ('"{0}"' -f $WebTask),
+    "-FallbackBridgeTask", ('"{0}"' -f $FallbackBridgeTask),
     "-WebPort", [string]$WebPort,
     "-ApiPort", [string]$ApiPort,
     "-Elevated"
@@ -50,6 +52,23 @@ function Restart-Elevated {
   Write-DesktopLog "Scheduled Task access requires elevation; requesting UAC once."
   Start-Process -FilePath "powershell.exe" -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden | Out-Null
   exit 0
+}
+
+# switch-phase7c-account-mode-local.ps1 leaves the legacy XAUUSD-Phase7B-Bridge registered but
+# Disabled and runs XAUUSD-Phase7C-Bridge instead. Start-ScheduledTask on a Disabled task throws,
+# so pick the enabled account Bridge. Never re-enables a task; only chooses which one to start.
+function Resolve-BridgeTaskName([string]$Requested) {
+  $requestedTask = Get-ScheduledTask -TaskName $Requested -ErrorAction SilentlyContinue
+  if ($null -ne $requestedTask -and [string]$requestedTask.State -ne "Disabled") { return $Requested }
+  if ($FallbackBridgeTask -and $FallbackBridgeTask -ne $Requested) {
+    $fallbackTask = Get-ScheduledTask -TaskName $FallbackBridgeTask -ErrorAction SilentlyContinue
+    if ($null -ne $fallbackTask -and -not ([string]$fallbackTask.State -eq "Disabled")) {
+      $reason = if ($null -eq $requestedTask) { "missing" } else { "Disabled" }
+      Write-DesktopLog "$Requested is $reason; using $FallbackBridgeTask."
+      return $FallbackBridgeTask
+    }
+  }
+  return $Requested
 }
 
 function Start-TaskIfNeeded([string]$TaskName) {
@@ -71,6 +90,7 @@ try {
   Write-DesktopLog "Desktop Control Center open requested."
   # Always inspect both tasks. The API may still answer while the Bridge task
   # is stopped, which previously opened a blank/offline Control Center.
+  $BridgeTask = Resolve-BridgeTaskName $BridgeTask
   Start-TaskIfNeeded $BridgeTask
   Start-Sleep -Seconds 2
   Start-TaskIfNeeded $WebTask

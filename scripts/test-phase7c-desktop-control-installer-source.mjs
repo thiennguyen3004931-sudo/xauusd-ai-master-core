@@ -33,3 +33,22 @@ test("desktop control doc tells operators to keep the executor startup trigger",
   assert.ok(doc.includes("XAUUSD-Phase7C-Bridge"), "doc must cover new-machine Bridge task name");
   assert.ok(doc.includes("-SkipMt5Panel"), "doc must cover skipping the panel already installed on a new machine");
 });
+
+test("launcher falls back to XAUUSD-Phase7C-Bridge when the configured Bridge task is Disabled", () => {
+  // Machines switched by switch-phase7c-account-mode-local.ps1 keep XAUUSD-Phase7B-Bridge
+  // registered but Disabled and run XAUUSD-Phase7C-Bridge instead. Start-ScheduledTask on a
+  // Disabled task throws, which aborted the desktop launcher before the Web task started.
+  assert.match(launcher, /function Resolve-BridgeTaskName/);
+  assert.match(launcher, /\[string\]\$FallbackBridgeTask = "XAUUSD-Phase7C-Bridge"/);
+  assert.match(launcher, /\[string\]\$\w+\.State -eq "Disabled"/);
+  assert.match(launcher, /\$BridgeTask = Resolve-BridgeTaskName \$BridgeTask/);
+  const resolveAt = launcher.indexOf("$BridgeTask = Resolve-BridgeTaskName $BridgeTask");
+  const startAt = launcher.indexOf("Start-TaskIfNeeded $BridgeTask");
+  assert.ok(resolveAt > 0 && resolveAt < startAt, "Bridge task must be resolved before it is started");
+});
+
+test("launcher never enables a Disabled task and never starts the bot", () => {
+  assert.ok(!/Enable-ScheduledTask/i.test(launcher), "launcher must not re-enable tasks");
+  assert.ok(!/XAUUSD-Phase7C-Executors/.test(launcher), "launcher must not touch the executor task");
+  assert.ok(!/bot-mode|live-arm/i.test(launcher), "launcher must not change BOT_MODE or LIVE ARM");
+});
