@@ -104,3 +104,7 @@ coverage/
 /.runtime/market-intel/
 *_M5_*.csv
 *_M15_*.csv
+
+# Phase7C health watchdog local state (never commit)
+/.runtime/phase7c-health-watchdog/
+/.runtime/phase7c-desktop-direct-launch.json
