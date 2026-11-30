@@ -36,6 +36,7 @@ import type {
   PartialFraction,
 } from "../phase7c-offline-backtest-types";
 import { ErrorState, LoadingState } from "../ui/PageState";
+import { runBlockedReason } from "../phase7c-offline-backtest-ready";
 
 // Offline replay only: this page reads MT5 CSV history through the API worker. It cannot send, modify or
 // close orders, and cannot change BOT_MODE, LIVE ARM, lot settings or the running bot's configuration.
@@ -376,6 +377,7 @@ export function Phase7COfflineBacktestPage() {
   const L = (k: string, fallback: [number, number]) => st.limits[k] ?? fallback;
   const set = (patch: Partial<OfflineBacktestRequest>) => setReq({ ...req, ...patch });
   const ready = Boolean(st.dataset?.cacheReady);
+  const blocked = runBlockedReason(st, run.isPending);
   const toggleStrategy = (s: BacktestStrategy) => {
     const has = req.strategies.includes(s);
     const next = has ? req.strategies.filter((x) => x !== s) : [...req.strategies, s];
@@ -499,9 +501,14 @@ export function Phase7COfflineBacktestPage() {
             position: { xs: "fixed", md: "static" }, left: 0, right: 0, bottom: 0, zIndex: 10, mt: { md: 2 },
             p: { xs: 1.25, md: 0 }, bgcolor: { xs: "rgba(6,11,20,.95)", md: "transparent" }, borderTop: { xs: "1px solid rgba(148,163,184,.15)", md: "none" },
           }}>
-            <Button variant="contained" size="large" fullWidth startIcon={<PlayArrowRounded />} disabled={!ready || run.isPending} onClick={() => run.mutate(req)}>
+            <Button variant="contained" size="large" fullWidth startIcon={<PlayArrowRounded />} disabled={blocked !== null} onClick={() => run.mutate(req)}>
               {run.isPending ? "Đang chạy…" : "Chạy backtest"}
             </Button>
+            {blocked && !run.isPending ? (
+              <Typography variant="caption" role="status" sx={{ display: "block", mt: 0.75, color: "warning.main", fontWeight: 700, textAlign: "center" }}>
+                {blocked}
+              </Typography>
+            ) : null}
           </Box>
           {run.error ? <Alert severity="error" sx={{ mt: 1.5 }}>{run.error instanceof Error ? run.error.message : String(run.error)}</Alert> : null}
         </CardContent>
