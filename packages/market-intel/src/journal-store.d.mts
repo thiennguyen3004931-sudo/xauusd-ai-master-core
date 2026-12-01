@@ -9,7 +9,11 @@ export interface JournalTradeRow {
 }
 export interface JournalScenarioRow {
   asOf: number; role: string; direction: string; entry: number; stopLoss: number; takeProfit1: number; takeProfit2: number;
-  rr1: number; confidence: number; m15Status: string; version: string;
+  rr1: number; confidence: number; m15Status: string; version: string; context?: object | null;
+}
+export interface ScenarioOutcomeInput {
+  scenarioId: string; status: string; outcome: string; r?: number | null; filledAt?: number | null; closedAt?: number | null;
+  reason?: string | null; mfeR?: number | null; maeR?: number | null; trackerVersion: string;
 }
 export interface AuditEntry { seq: number; at: number; actor: string; action: string; detail: unknown }
 export interface ConfigVersion { version: number; createdAt: number; parentVersion: number | null; params: Record<string, string>; source: string; actor: string; note: string | null }
@@ -29,6 +33,9 @@ export interface Journal {
   countTrades(): number;
   recordScenarios(rows: JournalScenarioRow[]): { inserted: number };
   listScenarios(opts?: { limit?: number }): JournalScenarioRow[];
+  listOpenScenarios(opts?: { since?: number; limit?: number }): import("./index.d.mts").LoggedScenario[];
+  recordScenarioOutcome(outcome: ScenarioOutcomeInput): boolean;
+  listScenarioLog(opts?: { since?: number | null; limit?: number; finalOnly?: boolean }): import("./index.d.mts").LoggedScenario[];
   appendAudit(entry: { actor: string; action: string; detail?: unknown }): void;
   listAudit(opts?: { limit?: number }): AuditEntry[];
   close(): void;

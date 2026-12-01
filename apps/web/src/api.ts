@@ -316,6 +316,15 @@ export async function getMarketIntelSnapshot(refresh = false): Promise<import(".
 }
 
 // Market intel journal (feature 1, C1). Sync only copies realized trades into the local journal file.
+// Live status of the current scenarios and the scenario outcome log (GET only).
+export async function getMarketIntelLive(): Promise<import("./market-intel-types").ScenarioLiveView> {
+  return read(await fetch(`${API_BASE}/api/v1/market-intel/live?symbol=XAUUSD`, { cache: "no-store" }));
+}
+
+export async function getMarketIntelScenarioLog(days?: number): Promise<import("./market-intel-types").ScenarioLogView> {
+  return read(await fetch(`${API_BASE}/api/v1/market-intel/scenario-log${days ? `?days=${days}` : ""}`, { cache: "no-store" }));
+}
+
 export async function getMarketIntelJournal(): Promise<import("./market-intel-types").MarketIntelJournalSummary> {
   return read(await fetch(`${API_BASE}/api/v1/market-intel/journal`, { cache: "no-store" }));
 }

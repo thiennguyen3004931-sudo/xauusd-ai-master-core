@@ -97,6 +97,40 @@ Kịch bản thay thế (2.480): TP1 trước SL 30,0%, PF 0,56.
 - SL quá hẹp (< 6 giá, tức vùng hẹp trên H1) là nhóm tệ nhất. Đây là ứng viên đề xuất đầu tiên cho chức năng 1: bỏ kịch bản có SL hẹp hơn 6 giá. Đề xuất đó phải được chọn trên đoạn đầu và kiểm trên đoạn sau.
 - Chờ M15 chạm vùng và có tín hiệu tốt hơn rõ so với vào khi giá chưa tới vùng (36% so với 20%). Nhưng ngay cả nhóm tốt nhất vẫn chưa dương.
 
+## Theo dõi kịch bản theo giá thực và nhật ký kết quả
+
+Kịch bản vẫn được dựng lại mỗi khi nến M15 đóng (hoặc khi bấm "Cập nhật"). Giữa hai lần dựng, trang hỏi
+`GET /api/v1/market-intel/live` mỗi 5 giây. API đọc nến M1 đã đóng từ lúc ra kịch bản và giá bid hiện tại
+(`GET /v1/quotes`, bỏ qua nếu giá cũ hơn 2 phút), rồi gắn trạng thái lên từng thẻ kịch bản:
+
+| Trạng thái | Nghĩa |
+| --- | --- |
+| Chờ khớp entry | giá chưa chạm entry |
+| Đã khớp, đang chạy | đã chạm entry, kèm R hiện tại |
+| Đã chạm TP1 | thành công (WIN) |
+| Đã chạm SL | thất bại (LOSS); cùng nến chạm cả SL và TP1 thì tính SL |
+| Đã hết hiệu lực | trước khi khớp, một nến M15 đóng cửa vượt SL (CANCELLED) |
+| Hết 24h | không khớp (NO_FILL) hoặc đã khớp nhưng chưa chạm TP1/SL (tính theo giá đóng cuối) |
+
+Luật chấm giống hệt phần tự chấm ở trên (`simulateScenario`); test `scenario-tracker.test.mjs` chạy 200 trường
+hợp ngẫu nhiên để bảo đảm hai nơi cho cùng kết quả. Giá bid được dùng cho mọi mức, giống nến MT5.
+
+**Nhật ký.** Mỗi phút API ghi mọi kịch bản mới (kèm bối cảnh H4/H1, trạng thái M15, khoảng SL) vào
+`mtf_scenarios` trong file SQLite của market-intel, và khi nến M1 đã đóng quyết định kết quả thì ghi một dòng vào
+`scenario_outcomes` (chỉ thêm, không sửa hay xoá được) với trạng thái, R, MFE/MAE và lý do bằng tiếng Việt. Mỗi
+kịch bản có kết quả riêng, nên kịch bản mới ở nến M15 sau không xoá kết quả của kịch bản cũ. Kịch bản được dựng lại
+với cùng mức giá (lệch ≤ 0,5) khi kịch bản trước còn mở thì không ghi trùng. Hết hạn 24h chỉ được ghi khi nến thực sự
+đến mốc đó, nên bridge mất kết nối không tạo ra kết quả "không khớp" giả.
+
+`GET /api/v1/market-intel/scenario-log?days=30` trả thống kê (theo vai trò, hướng, điểm tin cậy, xu hướng H4,
+trạng thái M15, khoảng SL), danh sách kịch bản thất bại kèm lý do, và mốc so sánh 3 năm (TP1 trước SL 32,1%,
+PF 0,62). Dưới 30 lệnh thắng/thua thì trang ghi "chưa đủ mẫu". Nhật ký chỉ để đánh giá lại kịch bản; nó không
+tự đổi chiến lược, cấu hình hay lệnh của bot.
+
+**Bật/tắt.** Nhật ký chạy khi `ZIQ_MARKET_INTEL_MTF_ENABLED=true`; tắt riêng bằng
+`ZIQ_MARKET_INTEL_SCENARIO_LOG_ENABLED=false`. File journal lên schema v3 tự động khi API khởi động (thêm cột
+`context` và bảng `scenario_outcomes`, dữ liệu cũ giữ nguyên).
+
 ## Điều chưa kiểm chứng được
 
 - Đánh giá chỉ thoát toàn bộ ở TP1. Chưa áp quản lý lệnh của bot (BE +6, chốt 1/3 ở +10, FastMove, M5 handoff). Bot thật quản lý lệnh khác, nên kết quả có thể khác.

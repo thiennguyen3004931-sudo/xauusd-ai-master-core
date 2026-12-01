@@ -150,3 +150,65 @@ test("audit log is append-only at the database level", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("journal v3: scenario log keeps every scenario and its own append-only outcome", async () => {
+  assert.equal(JOURNAL_SCHEMA_VERSION, 3);
+  const j = await openJournal(":memory:", { now: () => 1000 });
+  try {
+    const base = { role: "PRIMARY", direction: "SELL", takeProfit2: 3617.65, rr1: 2.7, confidence: 55, m15Status: "WAITING", version: "mtf-v1" };
+    const oldSell = { ...base, asOf: 100, entry: 3636.15, stopLoss: 3642.31, takeProfit1: 3619.55, context: { h4: "TREND_DOWN", withinBotRule: true } };
+    const newSell = { ...base, asOf: 200, entry: 3659.03, stopLoss: 3672.96, takeProfit1: 3640, context: { h4: "RANGE" } };
+    assert.deepEqual(j.recordScenarios([oldSell, newSell]), { inserted: 2 });
+    const open = j.listOpenScenarios({ since: 0 });
+    assert.equal(open.length, 2);
+    assert.deepEqual(open.find((s) => s.asOf === 100).context, { h4: "TREND_DOWN", withinBotRule: true });
+
+    const id = open.find((s) => s.asOf === 100).id;
+    assert.equal(id, "100|PRIMARY|SELL");
+    const outcome = { scenarioId: id, status: "SL_HIT", outcome: "LOSS", r: -1.05, filledAt: 150, closedAt: 160, reason: "chạm SL 3642.31", mfeR: 0.2, maeR: -1.05, trackerVersion: "scenario-tracker-v1" };
+    assert.equal(j.recordScenarioOutcome(outcome), true);
+    assert.equal(j.recordScenarioOutcome({ ...outcome, status: "TP1_HIT", outcome: "WIN" }), false); // first outcome wins
+    assert.throws(() => j.db.exec("UPDATE scenario_outcomes SET outcome = 'WIN'"), /append-only/);
+    assert.throws(() => j.db.exec("DELETE FROM scenario_outcomes"), /append-only/);
+
+    assert.deepEqual(j.listOpenScenarios({ since: 0 }).map((s) => s.asOf), [200]);
+    const log = j.listScenarioLog({ limit: 10 });
+    assert.equal(log.length, 2);
+    const old = log.find((s) => s.asOf === 100);
+    assert.equal(old.outcome, "LOSS");
+    assert.equal(old.status, "SL_HIT");
+    assert.equal(old.reason, "chạm SL 3642.31");
+    assert.equal(old.r, -1.05);
+    assert.equal(log.find((s) => s.asOf === 200).outcome, null);
+    assert.equal(j.listScenarioLog({ finalOnly: true }).length, 1);
+    assert.equal(j.listAudit().some((a) => a.action === "SCENARIO_OUTCOME"), true);
+  } finally {
+    j.close();
+  }
+});
+
+test("journal v2 file upgrades to v3 without losing recorded scenarios", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mi-journal-"));
+  const file = join(dir, "j.sqlite");
+  try {
+    const { DatabaseSync } = await import("node:sqlite");
+    const old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE mtf_scenarios (id TEXT PRIMARY KEY, as_of REAL, role TEXT, direction TEXT, entry REAL, stop_loss REAL, take_profit_1 REAL,
+      take_profit_2 REAL, rr1 REAL, confidence REAL, m15_status TEXT, version TEXT, recorded_at INTEGER NOT NULL);
+      INSERT INTO mtf_scenarios VALUES ('5|PRIMARY|BUY', 5, 'PRIMARY', 'BUY', 1, 0, 2, 3, 1, 40, 'WAITING', 'v', 1);
+      PRAGMA user_version = 2;`);
+    old.close();
+    const j = await openJournal(file);
+    try {
+      assert.equal(j.schemaVersion(), 3);
+      const log = j.listScenarioLog();
+      assert.equal(log.length, 1);
+      assert.equal(log[0].context, null);
+      assert.equal(log[0].outcome, null);
+    } finally {
+      j.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

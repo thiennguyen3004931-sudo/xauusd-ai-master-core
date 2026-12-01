@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, Card, CardContent, Chip, Divider, Grid, Stack, Tab, Tabs, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { getMarketIntelSnapshot } from "../api";
-import type { MarketIntelFrame, MarketIntelLevel, MarketIntelManagementPlan, MarketIntelScenario, MarketIntelSnapshot, MarketIntelState } from "../market-intel-types";
+import { getMarketIntelLive, getMarketIntelSnapshot } from "../api";
+import type { MarketIntelFrame, MarketIntelLevel, MarketIntelManagementPlan, MarketIntelScenario, MarketIntelSnapshot, MarketIntelState, ScenarioLiveView, ScenarioTrack } from "../market-intel-types";
 import { ErrorState, LoadingState } from "../ui/PageState";
 import { MarketIntelJournalCard } from "./MarketIntelJournalCard";
 import { MarketIntelProposalsCard } from "./MarketIntelProposalsCard";
+import { LiveOutcomeBanner, LivePriceBar, LiveStatusChip, PreviousScenariosCard } from "./MarketIntelLive";
+import { MarketIntelScenarioLogCard } from "./MarketIntelScenarioLogCard";
 
 // Read-only page: nothing here sends, modifies or closes orders, or changes BOT_MODE / LIVE ARM.
 
@@ -193,7 +195,7 @@ function ManagementPlanBox({ plan }: { plan: MarketIntelManagementPlan }) {
   );
 }
 
-function ScenarioCard({ s, plan }: { s: MarketIntelScenario; plan?: MarketIntelManagementPlan }) {
+function ScenarioCard({ s, plan, track, nextM15CloseAt }: { s: MarketIntelScenario; plan?: MarketIntelManagementPlan; track?: ScenarioTrack; nextM15CloseAt: number }) {
   const buy = s.direction === "BUY";
   const m15 = M15_STATUS[s.m15.status] ?? { label: s.m15.status, color: "default" as const };
   const { pro, con } = reasonsOf(s);
@@ -206,7 +208,9 @@ function ScenarioCard({ s, plan }: { s: MarketIntelScenario; plan?: MarketIntelM
           <Typography variant="subtitle2" fontWeight={900}>{s.role === "PRIMARY" ? "Kịch bản chính" : "Kịch bản thay thế"}</Typography>
           <Chip size="small" variant="outlined" label={`Điểm ${s.confidence}/90`} />
           <Chip size="small" color={m15.color} variant={m15.color === "default" ? "outlined" : "filled"} label={m15.label} />
+          {track && <LiveStatusChip track={track} />}
         </Stack>
+        {track && <LiveOutcomeBanner track={track} nextM15CloseAt={nextM15CloseAt} />}
 
         <Grid container spacing={1} sx={{ mt: 1.5 }}>
           <Grid size={{ xs: 6, sm: 3 }}>
@@ -248,7 +252,13 @@ function ScenarioCard({ s, plan }: { s: MarketIntelScenario; plan?: MarketIntelM
   );
 }
 
-function ScenariosSection({ snapshot }: { snapshot: MarketIntelSnapshot }) {
+/** Live status of a snapshot scenario, only when the live view was computed for the same M15 close. */
+function trackFor(live: ScenarioLiveView | undefined, asOf: number, s: MarketIntelScenario): ScenarioTrack | undefined {
+  if (!live || live.asOf !== asOf) return undefined;
+  return live.items.find((i) => i.role === s.role && i.direction === s.direction)?.track;
+}
+
+function ScenariosSection({ snapshot, live }: { snapshot: MarketIntelSnapshot; live?: ScenarioLiveView }) {
   const mtf = snapshot.mtf;
   if (!mtf) return null;
   return (
@@ -266,7 +276,7 @@ function ScenariosSection({ snapshot }: { snapshot: MarketIntelSnapshot }) {
           <Alert severity="info" sx={{ mt: 1 }}>Chưa có đề xuất: thị trường chưa rõ hướng hoặc chưa có vùng vào phù hợp.</Alert>
         ) : (
           <Grid container spacing={1.5} sx={{ mt: 0.5 }}>
-            {mtf.scenarios.map((s, i) => <Grid key={s.role} size={{ xs: 12, lg: 6 }}><ScenarioCard s={s} plan={snapshot.managementPlans?.[i]} /></Grid>)}
+            {mtf.scenarios.map((s, i) => <Grid key={s.role} size={{ xs: 12, lg: 6 }}><ScenarioCard s={s} plan={snapshot.managementPlans?.[i]} track={trackFor(live, mtf.asOf, s)} nextM15CloseAt={snapshot.nextM15CloseAt} /></Grid>)}
           </Grid>
         )}
       </CardContent>
@@ -381,6 +391,21 @@ export function MarketIntelPage() {
     refetchInterval: (q) => nextRefetchDelayMs(q.state.data),
     retry: false,
   });
+  const mtfOn = query.data?.enabled.mtf === true;
+  // Live price + scenario status every 5 s (GET only). Scenarios themselves are rebuilt on each M15 close.
+  const live = useQuery({
+    queryKey: ["market-intel-live"],
+    queryFn: getMarketIntelLive,
+    enabled: mtfOn,
+    refetchInterval: 5_000,
+    retry: false,
+  });
+  const liveAsOf = live.data?.asOf ?? null;
+  const snapshotAsOf = query.data?.mtf?.asOf ?? null;
+  useEffect(() => {
+    // The live view already sees a newer M15 close: pull the new scenarios now instead of waiting.
+    if (liveAsOf !== null && snapshotAsOf !== null && liveAsOf > snapshotAsOf) void client.invalidateQueries({ queryKey: ["market-intel-snapshot"] });
+  }, [liveAsOf, snapshotAsOf, client]);
   const refresh = useMutation({
     mutationFn: () => getMarketIntelSnapshot(true),
     onSuccess: (data) => client.setQueryData(["market-intel-snapshot"], data),
@@ -422,9 +447,12 @@ export function MarketIntelPage() {
           Chức năng đang tắt. Đặt ZIQ_MARKET_INTEL_REGIME_LIBRARY_ENABLED=true và/hoặc ZIQ_MARKET_INTEL_MTF_ENABLED=true cho API rồi khởi động lại API.
         </Alert>
       )}
+      {snapshot.enabled.mtf && <LivePriceBar live={live.data} isError={live.isError} />}
       {on && <TimeframesSection snapshot={snapshot} />}
-      <ScenariosSection snapshot={snapshot} />
+      <ScenariosSection snapshot={snapshot} live={live.data} />
+      <PreviousScenariosCard live={live.data} />
       <ChartsSection snapshot={snapshot} />
+      <MarketIntelScenarioLogCard />
       <MarketIntelJournalCard />
       <MarketIntelProposalsCard />
     </Stack>
