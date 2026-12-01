@@ -35,10 +35,10 @@ Phân loại: **RUNTIME** = quyết định lệnh thật; **RUNTIME_DISPLAY_ONL
 | SW-RANGE-BUFFER | `scripts/phase7c-sideway-logic.mjs:159` | max(0,25·ATR, stops level, 20 point) | RUNTIME | Đệm biên range trước khi cộng đệm cấu trúc +1 |
 | SW-TP1-LEGACY | `scripts/phase7c-sideway-logic.mjs:196` | entry ±10 | RUNTIME_DISPLAY_ONLY | tp1 cũ; partial +10 bị tắt (brokerTpSlTrailOnly), chỉ hiển thị |
 | SW-MIN-RR | `scripts/phase7c-sideway-logic.mjs:199` | 1,2 | RUNTIME | RR tối thiểu tới biên đối diện |
-| SW-FM-ACT | `scripts/run-phase7c-sideway-controller.mjs:106` | +10 | RUNTIME | FastMove kích hoạt |
-| SW-FM-GIVEBACK | `scripts/run-phase7c-sideway-controller.mjs:107` | 10 | RUNTIME | FastMove trả lại |
-| SW-BE-TRIGGER | `scripts/run-phase7c-sideway-controller.mjs:1328` | +6 mặc định (snapshot) | RUNTIME | BE trigger, đọc từ `managed.breakEven` (T2) |
-| SW-BE-OFFSET | `scripts/run-phase7c-sideway-controller.mjs:1334` | 0 mặc định (snapshot) | RUNTIME | BE = entry ± offset (T2) |
+| SW-FM-ACT | `scripts/run-phase7c-sideway-controller.mjs:107` | +10 | RUNTIME | FastMove kích hoạt |
+| SW-FM-GIVEBACK | `scripts/run-phase7c-sideway-controller.mjs:108` | 10 | RUNTIME | FastMove trả lại |
+| SW-BE-TRIGGER | `scripts/run-phase7c-sideway-controller.mjs:1329` | +6 mặc định (snapshot) | RUNTIME | BE trigger, đọc từ `managed.breakEven` (T2) |
+| SW-BE-OFFSET | `scripts/run-phase7c-sideway-controller.mjs:1335` | 0 mặc định (snapshot) | RUNTIME | BE = entry ± offset (T2) |
 | BE-DEFAULT-TRIGGER | `scripts/phase7c-break-even-config.mjs:19` | 6 | RUNTIME | Nguồn chung TREND/SIDEWAY/SEMI; env `ZIQ_PHASE7C_BREAK_EVEN_TRIGGER_PRICE` (4–15), sai thì không khởi động |
 | BE-DEFAULT-OFFSET | `scripts/phase7c-break-even-config.mjs:20` | 0 | RUNTIME | env `ZIQ_PHASE7C_BREAK_EVEN_OFFSET_PRICE` (0–3, < trigger) |
 | SEMI-INIT-SL | `scripts/phase7c-semi-trend-adoption-runtime.mjs:19` | 6 | RUNTIME | SL mục tiêu khi nhận lệnh tay; sau đó kế thừa managePosition của TREND |

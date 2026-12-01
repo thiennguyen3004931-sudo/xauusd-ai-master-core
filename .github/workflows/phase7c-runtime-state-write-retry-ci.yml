@@ -1,0 +1,41 @@
+name: Phase7C Runtime State Write Retry (No MT5)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/phase7c-atomic-state-write.mjs'
+      - 'scripts/run-phase7c-trend-controller.mjs'
+      - 'scripts/run-phase7c-sideway-controller.mjs'
+      - 'scripts/run-phase7c-health-watchdog.mjs'
+      - 'scripts/run-phase7c-auto-journal.mjs'
+      - 'scripts/run-phase7c-telegram-mode-controller.mjs'
+      - 'scripts/run-phase7c-regime-notifier.mjs'
+      - 'scripts/test-phase7c-runtime-state-write-retry-source.mjs'
+      - 'docs/operations/phase7c-management-constants-inventory.md'
+      - '.github/workflows/phase7c-runtime-state-write-retry-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  state-write-retry:
+    name: Heartbeat/state writes retry transient Windows rename errors
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/test-phase7c-runtime-state-write-retry-source.mjs
+      - run: node --test scripts/phase7c-atomic-state-write.test.mjs
+      - run: node --test scripts/phase7c-management-constants-inventory.test.mjs
+      - run: node --test scripts/phase7c-health-watchdog.test.mjs
+      - name: Syntax check runtimes
+        run: |
+          for f in scripts/run-phase7c-trend-controller.mjs scripts/run-phase7c-sideway-controller.mjs scripts/run-phase7c-health-watchdog.mjs scripts/run-phase7c-auto-journal.mjs scripts/run-phase7c-telegram-mode-controller.mjs scripts/run-phase7c-regime-notifier.mjs; do node --check "$f"; done

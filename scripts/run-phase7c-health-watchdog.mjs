@@ -15,6 +15,7 @@
 import dns from "node:dns";
 import fs from "node:fs";
 import path from "node:path";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -65,9 +66,7 @@ function readJson(file) {
 
 function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
-  fs.renameSync(tmp, file);
+  writeStateFileAtomicSync(file, JSON.stringify(value, null, 2));
 }
 
 function resolveFrom(root, value) {
