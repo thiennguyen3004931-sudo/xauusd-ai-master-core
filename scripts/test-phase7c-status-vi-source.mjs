@@ -54,3 +54,10 @@ test("status screen stays read-only", () => {
 test("selected-account section is not labelled as demo-only", () => {
   assert.doesNotMatch(source, /--- TÀI KHOẢN THỬ NGHIỆM ---/);
 });
+
+test("script is saved as UTF-8 with BOM so Windows PowerShell 5.1 parses Vietnamese text", () => {
+  // Without a BOM, PS 5.1 decodes as ANSI: "Ô" (C3 94) becomes a closing smart quote
+  // and the parser fails with "Unexpected token 'NG'".
+  const bytes = fs.readFileSync(path.join(process.cwd(), "scripts", "show-phase7c-status-vi-local.ps1"));
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+});

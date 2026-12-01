@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
   [string]$WorkDir = ".runtime",
   [string]$DemoEnvFile = "packages\mt5-broker\bridge\.env.phase7b-demo",
