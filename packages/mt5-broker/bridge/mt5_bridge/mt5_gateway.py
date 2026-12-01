@@ -481,7 +481,13 @@ class Mt5Gateway:
         if output:
             latest_close_utc_ms = int(output[-1]["closeTime"]) - broker_time_offset_ms()
             next_close_utc_ms = latest_close_utc_ms + candle_duration_ms
-            if next_close_utc_ms > fetched_at_ms:
+            # A correctly normalized next close is never more than one bar
+            # ahead of the host clock. If it is, MT5_BROKER_TIME_OFFSET_SECONDS
+            # does not match the broker clock (for example a UTC+2 server with
+            # offset 0); waiting for that bogus close would serve stale bars for
+            # hours, so fall back to the short refresh interval instead.
+            clock_skew_suspected = next_close_utc_ms - fetched_at_ms > candle_duration_ms
+            if fetched_at_ms < next_close_utc_ms and not clock_skew_suspected:
                 # Add a small grace so MT5 has time to publish the just-closed
                 # candle before the next heavyweight history refresh.
                 refresh_after_ms = next_close_utc_ms + 1_000
