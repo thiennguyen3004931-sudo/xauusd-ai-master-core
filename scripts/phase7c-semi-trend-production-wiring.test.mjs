@@ -146,6 +146,7 @@ function harness(overrides = {}) {
   let currentPosition = overrides.position ?? position();
   let protectionCalls = 0;
   let lockReleases = 0;
+  let getDealsOverride = null;
 
   const repository = {
     async findByTicket(ticket) {
@@ -181,7 +182,9 @@ function harness(overrides = {}) {
     },
     getHealth: async () => overrides.health ?? health(),
     getPositions: async () => (currentPosition ? [structuredClone(currentPosition)] : []),
-    getDeals: async () => structuredClone(overrides.deals ?? [deal()]),
+    getDeals: async (fromMs, toMs, symbol) => getDealsOverride
+      ? getDealsOverride(fromMs, toMs, symbol)
+      : structuredClone(overrides.deals ?? [deal()]),
     getQuote: async () => quote(),
     getSpec: async () => spec(),
     evaluateAdoption: evaluateSemiManualAdoption,
@@ -222,6 +225,7 @@ function harness(overrides = {}) {
     events,
     get protectionCalls() { return protectionCalls; },
     get lockReleases() { return lockReleases; },
+    setGetDeals(fn) { getDealsOverride = fn; },
   };
 }
 
@@ -361,4 +365,55 @@ test("production Trend wrapper applies the SEMI runtime source adapter before Ty
   const wrapper = fs.readFileSync(new URL("./run-phase7c-trend-controller.mjs", import.meta.url), "utf8");
   assert.match(wrapper, /transformPhase7CSemiTrendRuntimeSource/);
   assert.match(wrapper, /transformPhase7CSemiTrendRuntimeSource\(source\)/);
+});
+
+test("manual position opened minutes ago is still protected when the broker clock runs ahead of UTC and the bridge offset is 0", async () => {
+  // DBGMarkets server runs UTC+2. With MT5_BROKER_TIME_OFFSET_SECONDS=0 the bridge
+  // passes the UTC window straight to history_deals_get, which filters on the
+  // broker pseudo-UTC deal time. A deal opened 90s ago therefore sits ~2h after
+  // the window end, and a window ending at "now" never returns it.
+  const brokerAheadMs = 2 * 60 * 60 * 1000;
+  const pseudoOpenedAt = NOW - 90_000 + brokerAheadMs;
+  const requestedWindows = [];
+  const h = harness({ position: position({ openedAt: pseudoOpenedAt }) });
+  const bridgeDeals = [deal({ timestamp: pseudoOpenedAt })];
+  h.setGetDeals(async (fromMs, toMs) => {
+    requestedWindows.push([fromMs, toMs]);
+    return structuredClone(bridgeDeals.filter((row) => row.timestamp >= fromMs && row.timestamp <= toMs));
+  });
+
+  const result = await h.runtime.reconcile({
+    symbol: "XAUUSD",
+    trendFixedTpEnabled: false,
+    trendFixedTpDistance: 0,
+    latestM15CloseTime: MANUAL_OPENED_AT - 1,
+    systemMagicNumber: 270713,
+  });
+
+  assert.equal(requestedWindows.length, 1);
+  assert.equal(result.reason, "BROKER_CONFIRMED");
+  assert.equal(result.status, "ADOPTED");
+  assert.equal(h.protectionCalls, 1);
+  assert.equal(h.states.get("99001")?.targetStopLoss, 3594);
+});
+
+test("a deal before SEMI activation is still rejected even with the widened history window", async () => {
+  const h = harness();
+  const preActivation = ACTIVATED_AT - 60_000;
+  h.setGetDeals(async (fromMs, toMs) =>
+    [deal({ timestamp: preActivation })].filter((row) => row.timestamp >= fromMs && row.timestamp <= toMs),
+  );
+
+  const result = await h.runtime.reconcile({
+    symbol: "XAUUSD",
+    trendFixedTpEnabled: false,
+    trendFixedTpDistance: 0,
+    latestM15CloseTime: MANUAL_OPENED_AT - 1,
+    systemMagicNumber: 270713,
+  });
+
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.reason, "OPENING_DEAL_REQUIRED");
+  assert.equal(h.protectionCalls, 0);
+  assert.equal(h.states.size, 0);
 });
