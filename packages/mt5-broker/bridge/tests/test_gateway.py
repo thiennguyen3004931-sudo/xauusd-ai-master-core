@@ -138,6 +138,18 @@ class CandleFakeMt5(FakeMt5):
         ]
 
 
+class BrokerAheadCandleFakeMt5(CandleFakeMt5):
+    """Broker publishes server-local pseudo-UTC bar times (e.g. UTC+2)."""
+
+    def __init__(self, ahead_seconds=2 * 60 * 60):
+        super().__init__()
+        self.ahead_seconds = ahead_seconds
+
+    def copy_rates_from_pos(self, symbol, timeframe, start_pos, count):
+        rows = super().copy_rates_from_pos(symbol, timeframe, start_pos, count)
+        return [dict(row, time=row["time"] + self.ahead_seconds) for row in rows]
+
+
 class RecoveringFakeMt5(FakeMt5):
     def __init__(self):
         super().__init__()
@@ -342,6 +354,47 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(len(refreshed), 320)
             self.assertEqual(fake.copy_rates_calls, 2)
             self.assertEqual(fake.copy_rates_requested_counts, [320, 8])
+            ledger.close()
+
+    def test_closed_candle_cache_does_not_outlive_one_bar_when_broker_offset_is_misconfigured(self):
+        # Regression: DBGMarkets bars are UTC+2 while MT5_BROKER_TIME_OFFSET_SECONDS=0.
+        # The cache treated the next close as 2h15m away, so the Trend runner only
+        # saw a new M15 bar every 2h15m. A just-closed bar must be re-read promptly.
+        with tempfile.TemporaryDirectory() as directory:
+            fake = BrokerAheadCandleFakeMt5()
+            ledger_path = Path(directory) / "ledger.sqlite3"
+            ledger = IdempotencyLedger(ledger_path)
+            gateway = Mt5Gateway(settings(ledger_path), ledger, fake)
+            self.assertTrue(gateway.start())
+
+            with patch.dict("os.environ", {"MT5_BROKER_TIME_OFFSET_SECONDS": "0"}):
+                with patch("mt5_bridge.mt5_gateway.time.time", return_value=1_700_000_000.0):
+                    gateway.candles("XAUUSD", "M15", 320)
+                # Just past the next real M15 close (1_700_000_100).
+                with patch("mt5_bridge.mt5_gateway.time.time", return_value=1_700_000_102.0):
+                    gateway.candles("XAUUSD", "M15", 320)
+
+            self.assertEqual(fake.copy_rates_calls, 2)
+            ledger.close()
+
+    def test_closed_candle_cache_stays_bar_aligned_when_broker_offset_is_correct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake = BrokerAheadCandleFakeMt5()
+            ledger_path = Path(directory) / "ledger.sqlite3"
+            ledger = IdempotencyLedger(ledger_path)
+            gateway = Mt5Gateway(settings(ledger_path), ledger, fake)
+            self.assertTrue(gateway.start())
+
+            with patch.dict("os.environ", {"MT5_BROKER_TIME_OFFSET_SECONDS": "7200"}):
+                with patch("mt5_bridge.mt5_gateway.time.time", return_value=1_700_000_000.0):
+                    gateway.candles("XAUUSD", "M15", 320)
+                with patch("mt5_bridge.mt5_gateway.time.time", return_value=1_700_000_090.0):
+                    gateway.candles("XAUUSD", "M15", 320)
+                self.assertEqual(fake.copy_rates_calls, 1)
+                with patch("mt5_bridge.mt5_gateway.time.time", return_value=1_700_000_102.0):
+                    gateway.candles("XAUUSD", "M15", 320)
+
+            self.assertEqual(fake.copy_rates_calls, 2)
             ledger.close()
 
     def test_expired_candle_cache_returns_recent_snapshot_when_mt5_lock_is_busy(self):
