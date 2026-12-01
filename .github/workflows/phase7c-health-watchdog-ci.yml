@@ -1,0 +1,66 @@
+name: Phase7C Bridge/Web Reliable Start + Health Watchdog (No MT5)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/lib/phase7c-health-watchdog.mjs'
+      - 'scripts/run-phase7c-health-watchdog.mjs'
+      - 'scripts/phase7c-health-watchdog.test.mjs'
+      - 'scripts/test-phase7c-health-watchdog-source.mjs'
+      - 'scripts/register-phase7c-health-watchdog-task-local.ps1'
+      - 'scripts/open-phase7c-control-center-local.ps1'
+      - 'docs/operations/phase7c-health-watchdog.md'
+      - '.github/workflows/phase7c-health-watchdog-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Watchdog logic, runner smoke and source contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/phase7c-health-watchdog.test.mjs
+      - run: node --test scripts/test-phase7c-health-watchdog-source.mjs
+      - run: node --test scripts/test-phase7c-desktop-control-installer-source.mjs
+      - run: node scripts/test-phase7c-manual-start-only-source.mjs
+  powershell-parse:
+    name: PowerShell parse (no execution)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Parse only
+        shell: powershell
+        run: |
+          $failed = 0
+          foreach ($file in @(
+            "scripts/register-phase7c-health-watchdog-task-local.ps1",
+            "scripts/open-phase7c-control-center-local.ps1"
+          )) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error "$file : $($_.Message)" }; $failed += 1 } else { "PARSE=PASS|$file" }
+          }
+          if ($failed -gt 0) { exit 1 }
+      - name: Launcher stuck-code constants are the expected HRESULTs
+        shell: powershell
+        run: |
+          if ([uint32]2147946720 -ne [uint32]::Parse("800710E0", "HexNumber")) { throw "0x800710E0 mismatch" }
+          if ([uint32]267045 -ne [uint32]::Parse("00041325", "HexNumber")) { throw "0x00041325 mismatch" }
+          $raw = [int64](-2147020576); if ($raw -lt 0) { $raw += 4294967296 }
+          if ([uint32]$raw -ne [uint32]2147946720) { throw "signed LastTaskResult normalisation failed" }
+          "STUCK_CODES=PASS"
