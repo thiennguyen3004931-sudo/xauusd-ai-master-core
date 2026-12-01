@@ -7,6 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$AccountLibrary = Join-Path $PSScriptRoot "lib\phase7c-account-mode.ps1"
+if (Test-Path -LiteralPath $AccountLibrary) { . $AccountLibrary }
 
 function Resolve-ProjectPath([string]$Path) {
   if ([System.IO.Path]::IsPathRooted($Path)) { return $Path }
@@ -36,6 +38,7 @@ function Convert-ModeVi([object]$Value) {
     "PAUSE" { "TẠM DỪNG"; break }
     "TREND" { "bot Trend"; break }
     "SIDEWAY" { "bot Sideway"; break }
+    "SEMI" { "BÁN TỰ ĐỘNG"; break }
     default { "KHÔNG XÁC ĐỊNH" }
   }
 }
@@ -128,6 +131,31 @@ function Get-PidAliveVi([string]$RuntimeDir, [string]$Name) {
   }
 }
 
+function Get-LiveArmVi([string]$RuntimeDir) {
+  # Read-only: same source of truth as get-phase7c-live-arm-local.ps1 (Bridge /health of the selected account).
+  try {
+    $statePath = Join-Path $RuntimeDir "phase7c-account-mode.json"
+    if (-not (Test-Path -LiteralPath $statePath)) { return "KHÔNG XÁC ĐỊNH (chưa có phase7c-account-mode.json)" }
+    $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+    $accountMode = ConvertTo-Phase7CAccountMode ([string]$state.accountMode)
+    if ($accountMode -ne "LIVE") { return ("KHÔNG ÁP DỤNG (đang chọn tài khoản {0})" -f $accountMode) }
+    $envFile = [string]$state.envFile
+    if ([string]::IsNullOrWhiteSpace($envFile)) { return "KHÔNG XÁC ĐỊNH (chưa chọn file env)" }
+    $envFile = Resolve-ProjectPath $envFile
+    $envInfo = Assert-Phase7CAccountEnv -EnvFile $envFile -AccountMode $accountMode
+    $health = Invoke-RestMethod -Uri "http://$($envInfo.bridgeHost):$($envInfo.bridgePort)/health" -Headers @{ "x-mt5-api-key" = $envInfo.apiKey } -Method Get -TimeoutSec 5
+    $status = ([string]$health.liveArmStatus).ToUpperInvariant()
+    switch ($status) {
+      "ARMED" { "ĐANG BẬT (ARMED)"; break }
+      "DISARMED" { "ĐÃ TẮT (DISARMED)"; break }
+      "" { "ĐÃ TẮT (DISARMED)"; break }
+      default { ("KHÔNG XÁC ĐỊNH ({0})" -f $status) }
+    }
+  } catch {
+    return "KHÔNG XÁC ĐỊNH (không đọc được Bridge)"
+  }
+}
+
 $RuntimeDir = Resolve-ProjectPath $WorkDir
 $ExecutorRuntimeDir = Join-Path $RuntimeDir "phase7c-executors"
 $DemoEnv = Resolve-ProjectPath $DemoEnvFile
@@ -154,7 +182,7 @@ Write-Host ("Giai đoạn            : {0}" -f (Convert-StageVi $decision.preTra
 Write-Host ("Lý do quyết định     : {0}" -f (Convert-ReasonVi $decision.preTrade.decisionReason))
 
 Write-Host ""
-Write-Host "--- TÀI KHOẢN THỬ NGHIỆM ---"
+Write-Host "--- TÀI KHOẢN ĐANG CHẠY ---"
 Write-Host ("Tài khoản            : {0}" -f (Convert-AccountVi $decision.account.accountMode))
 Write-Host ("Máy chủ              : {0}" -f $decision.account.server)
 Write-Host ("Số dư                : {0}" -f $decision.account.balance)
@@ -214,7 +242,7 @@ if ([string]::IsNullOrWhiteSpace($LiveKey)) {
 Write-Host ""
 Write-Host "--- AN TOÀN ---"
 Write-Host "Quyền đặt lệnh trên bảng MT5       : KHÔNG CÓ"
-Write-Host "Tự động giao dịch tài khoản thật   : ĐÃ TẮT"
+Write-Host ("Tự động giao dịch tài khoản thật   : {0}" -f (Get-LiveArmVi $RuntimeDir))
 Write-Host ""
 Write-Host "TRẠNG THÁI HIỂN THỊ TIẾNG VIỆT=ĐẠT"
 Write-Host ""

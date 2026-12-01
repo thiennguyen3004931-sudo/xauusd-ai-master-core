@@ -1,0 +1,45 @@
+name: Phase7C Status Screen VI (No MT5)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/show-phase7c-status-vi-local.ps1'
+      - 'scripts/test-phase7c-status-vi-source.mjs'
+      - 'scripts/lib/phase7c-account-mode.ps1'
+      - '.github/workflows/phase7c-status-vi-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-contract:
+    name: Status screen maps SEMI and reads real LIVE ARM (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/test-phase7c-status-vi-source.mjs
+  powershell-parse:
+    name: PowerShell parse (no execution)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Parse only
+        shell: powershell
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "scripts/show-phase7c-status-vi-local.ps1").Path, [ref]$null, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
+          "PARSE=PASS"
