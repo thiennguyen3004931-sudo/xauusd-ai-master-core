@@ -182,10 +182,14 @@ function Wait-DashboardV2([string]$ExpectedAccountMode) {
   }
   $escapedMode = [regex]::Escape($ExpectedAccountMode)
   $deadline = (Get-Date).AddSeconds($StartupTimeoutSeconds)
+  $lastContent = ""
+  $lastError = "NO_RESPONSE"
   while ((Get-Date) -lt $deadline) {
     try {
       $probe = Invoke-WebRequest -Uri $UiUrl -UseBasicParsing -TimeoutSec 5
       $content = [string]$probe.Content
+      $lastContent = $content
+      $lastError = "HTTP_$($probe.StatusCode)"
       if (
         $probe.StatusCode -eq 200 -and
         $content -match '(?m)^version=2$' -and
@@ -207,9 +211,38 @@ function Wait-DashboardV2([string]$ExpectedAccountMode) {
       ) {
         return $content
       }
-    } catch {}
+    } catch { $lastError = ([string]$_.Exception.Message -replace '[\r\n]+', ' ') }
     Start-Sleep -Seconds 2
   }
+  # Diagnostic only: name the contract lines that never matched. Every check above is unchanged.
+  $requiredLines = [ordered]@{
+    "version" = '(?m)^version=2$'
+    "accountMode" = "(?m)^accountMode=$escapedMode$"
+    "mt5Connected" = '(?m)^mt5Connected=true$'
+    "accountGuardValid" = '(?m)^accountGuardValid=true$'
+    "trendOn" = '(?m)^trendOn='
+    "sidewayOn" = '(?m)^sidewayOn='
+    "autoReason1" = '(?m)^autoReason1='
+    "trendWaitReason1" = '(?m)^trendWaitReason1='
+    "sidewayWaitReason1" = '(?m)^sidewayWaitReason1='
+    "entryReason1" = '(?m)^entryReason1='
+    "holdReason1" = '(?m)^holdReason1='
+    "stopMoveReason1" = '(?m)^stopMoveReason1='
+    "partialReason1" = '(?m)^partialReason1='
+    "exitReason1" = '(?m)^exitReason1='
+    "readOnly" = '(?m)^readOnly=true$'
+    "mt5OrderPermission" = '(?m)^mt5OrderPermission=NONE$'
+  }
+  $missing = @($requiredLines.Keys | Where-Object { $lastContent -notmatch $requiredLines[$_] })
+  $observedKeys = @("version", "accountMode", "mt5Connected", "accountGuardValid", "readOnly", "mt5OrderPermission")
+  $observed = @($observedKeys | ForEach-Object {
+    $key = $_
+    $match = [regex]::Match($lastContent, "(?m)^$key=([^\r\n]{0,32})")
+    if ($match.Success) { "$key=$($match.Groups[1].Value)" } else { "$key=<absent>" }
+  })
+  Write-Host "PHASE7C_DASHBOARD_DEPLOY_READY_LAST_ERROR=$lastError"
+  Write-Host "PHASE7C_DASHBOARD_DEPLOY_READY_MISSING=$(if ($missing.Count -gt 0) { $missing -join ',' } else { 'NONE' })"
+  Write-Host "PHASE7C_DASHBOARD_DEPLOY_READY_OBSERVED=$($observed -join '|')"
   throw "Phase7C dashboard v2 did not become ready for $ExpectedAccountMode within $StartupTimeoutSeconds seconds."
 }
 

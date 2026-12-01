@@ -13,6 +13,7 @@ on:
       - "scripts/test-phase7c-web-client-localization-runtime-source.ps1"
       - "scripts/test-phase7c-web-ui-safe-deploy-source.ps1"
       - "scripts/test-phase7c-web-vi-localization.mjs"
+      - "scripts/test-phase7c-dashboard-readiness-diagnostic-source.mjs"
       - ".github/workflows/phase7c-web-ui-safe-deploy-ci.yml"
   pull_request:
     branches:
@@ -26,12 +27,27 @@ on:
       - "scripts/test-phase7c-web-client-localization-runtime-source.ps1"
       - "scripts/test-phase7c-web-ui-safe-deploy-source.ps1"
       - "scripts/test-phase7c-web-vi-localization.mjs"
+      - "scripts/test-phase7c-dashboard-readiness-diagnostic-source.mjs"
       - ".github/workflows/phase7c-web-ui-safe-deploy-ci.yml"
 
 permissions:
   contents: read
 
 jobs:
+  dashboard-readiness-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Dashboard readiness diagnostic source contract
+        run: node --test scripts/test-phase7c-dashboard-readiness-diagnostic-source.mjs
+
   source-safety-windows:
     runs-on: windows-latest
     timeout-minutes: 8
