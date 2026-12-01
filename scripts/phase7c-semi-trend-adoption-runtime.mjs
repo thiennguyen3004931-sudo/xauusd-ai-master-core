@@ -18,6 +18,13 @@ import {
 const SYMBOL = "XAUUSD";
 const INITIAL_STOP_DISTANCE = 6;
 const EPSILON = 1e-8;
+// MT5 history_deals_get filters on the broker server clock. When the bridge's
+// MT5_BROKER_TIME_OFFSET_SECONDS is missing or stale (e.g. DST), a deal opened
+// moments ago can sit hours after a window that ends at real UTC "now", so the
+// manual opening deal is invisible and SEMI never sets the initial SL. Widen
+// the read-only query by the bridge's own offset safety limit (+/-14h). Every
+// returned deal is still filtered by ticket, entry=IN and timestamp > activation.
+const DEAL_HISTORY_CLOCK_SKEW_PAD_MS = 14 * 60 * 60 * 1000;
 
 function modeState(payload) {
   if (payload && typeof payload === "object" && payload.state) return payload.state;
@@ -286,7 +293,11 @@ export function createPhase7CSemiTrendAdoptionRuntime(dependencies) {
       }
 
       const now = deps.now();
-      const deals = await deps.getDeals(activationEpochMs, Math.max(now, activationEpochMs + 1), SYMBOL);
+      const deals = await deps.getDeals(
+        Math.max(0, activationEpochMs - DEAL_HISTORY_CLOCK_SKEW_PAD_MS),
+        Math.max(now, activationEpochMs + 1) + DEAL_HISTORY_CLOCK_SKEW_PAD_MS,
+        SYMBOL,
+      );
       const openingDeal = selectOpeningDeal(deals, position, activationEpochMs);
       const [quote, spec] = await Promise.all([
         deps.getQuote(SYMBOL),
