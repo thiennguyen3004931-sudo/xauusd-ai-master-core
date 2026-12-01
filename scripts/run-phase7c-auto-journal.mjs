@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 
 const controlApiBase = (process.env.ZIQ_PHASE7C_CONTROL_API_URL || "http://127.0.0.1:3711").trim().replace(/\/$/, "");
 const symbol = (process.env.ZIQ_PHASE7C_REGIME_SYMBOL || "XAUUSD").trim().toUpperCase();
@@ -139,9 +140,7 @@ function loadState() {
 }
 
 function saveState(next) {
-  const temp = `${statePath}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
-  fs.renameSync(temp, statePath);
+  writeStateFileAtomicSync(statePath, `${JSON.stringify(next, null, 2)}\n`);
 }
 
 function finiteNumber(value) {

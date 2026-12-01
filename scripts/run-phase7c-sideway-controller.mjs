@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 import { summarizeBrokerDayRealizedPnl } from "@xauusd/mt5-broker";
 import {
   evaluateTimestampFreshness,
@@ -1740,9 +1741,7 @@ function loadState() {
 }
 
 function saveState() {
-  const temporary = `${statePath}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-  fs.renameSync(temporary, statePath);
+  writeStateFileAtomicSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
 }
 
 function journal(event, payload) {

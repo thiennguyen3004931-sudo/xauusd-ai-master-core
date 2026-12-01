@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { acquireExecutionLock } from "./phase7c-execution-lock.mjs";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 import { acquireRuntimeSingleton } from "./phase7c-runtime-singleton-lock.mjs";
 import { evaluateAutoTrendEntryModeGate } from "./phase7c-trend-mode-gate.mjs";
 import { evaluateLiveAutoReversalEntryLock } from "./phase7c-auto-live-reversal-lock.mjs";
@@ -354,21 +355,10 @@ function writeTrendRuntimeState(
     { recursive: true },
   );
 
-  const tempPath =
-    runtimePath +
-    "." +
-    process.pid +
-    ".tmp";
-
-  fs.writeFileSync(
-    tempPath,
-    JSON.stringify(payload, null, 2),
-    "utf8",
-  );
-
-  fs.renameSync(
-    tempPath,
+  // Retries transient Windows EPERM/EBUSY/EACCES while a reader holds the file.
+  writeStateFileAtomicSync(
     runtimePath,
+    JSON.stringify(payload, null, 2),
   );
 }
 
