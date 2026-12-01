@@ -8,6 +8,7 @@ import { warmPhase7CCanonicalDealLedgerOnStartup } from "./services/phase7c-cano
 import { writePhase7CApiRuntimeSourceAttestation } from "./services/phase7c-runtime-source-attestation.service";
 import { startMarketIntelProposalScheduler } from "./services/market-intel-proposals.service";
 import { startMarketIntelScenarioAlerts } from "./services/market-intel-telegram";
+import { startMarketIntelScenarioTracker } from "./services/market-intel-scenarios.service";
 import { getMarketIntelSnapshot } from "./services/market-intel.service";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -33,6 +34,7 @@ startAutoExecutionSoak();
 // Market intel (advisory, default OFF): proposal cadence and notify-only scenario alerts.
 startMarketIntelProposalScheduler();
 startMarketIntelScenarioAlerts(() => getMarketIntelSnapshot("XAUUSD"));
+startMarketIntelScenarioTracker();
 
 void warmPhase7CCanonicalDealLedgerOnStartup()
   .then((result) => {

@@ -15,3 +15,4 @@ export { frameSummaries } from "./frames.mjs";
 export { MANAGEMENT_PLAN_VERSION, managementPlan } from "./management.mjs";
 export { JOURNAL_FLAG, JOURNAL_MIN_SAMPLE, isJournalEnabled, performanceStats, groupStats, alignmentOf, journalBreakdown, enrichTradesWithContext } from "./journal-stats.mjs";
 export { PROPOSALS_FLAG, PROPOSALS_VERSION, isProposalsEnabled, PROPOSAL_PARAMETERS, BASELINE_PARAMS, EVIDENCE_RULE, ANALYSIS_CADENCE, validateParamValue, validateParams, applyParams, evaluateChange, generateProposals, proposalId, analysisDue } from "./proposals.mjs";
+export { TRACKER_VERSION, SCENARIO_LOG_FLAG, SCENARIO_EXPIRY_MS, SCENARIO_COST, QUOTE_MAX_AGE_MS, SCENARIO_MIN_SAMPLE, SCENARIO_BASELINE, isScenarioLogEnabled, isFinalStatus, trackScenario, scenarioContext, sameScenarioLevels, scenarioStats } from "./scenario-tracker.mjs";

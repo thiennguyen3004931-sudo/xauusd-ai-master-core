@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { getMarketIntelSnapshot, type CandleLoader } from "./market-intel.service";
 
-const PERIOD = { M15: 15 * 60_000, H1: 60 * 60_000, H4: 4 * 60 * 60_000 } as const;
+const PERIOD = { M1: 60_000, M15: 15 * 60_000, H1: 60 * 60_000, H4: 4 * 60 * 60_000 } as const;
 const synthetic: CandleLoader = async (_symbol, timeframe, count) => {
   const p = PERIOD[timeframe];
   const k = p / PERIOD.M15;

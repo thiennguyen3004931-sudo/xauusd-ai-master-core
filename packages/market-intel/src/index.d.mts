@@ -123,3 +123,44 @@ export function evaluateChange(trades: object[], parameterId: string, newValue: 
 export function generateProposals(input: { trades: object[]; currentParams?: ProposalParams; splitAt: number; now?: number; source?: string }): Proposal[];
 export function proposalId(p: object): string;
 export function analysisDue(input: { lastRunAt: number | null; closedTradesSinceLastRun: number; now?: number }): { due: boolean; reason: "FIRST_RUN" | "TRADES_30" | "WEEKLY" | "NOT_DUE" };
+export type ScenarioLiveStatus = "WAITING_ENTRY" | "ACTIVE" | "TP1_HIT" | "SL_HIT" | "INVALIDATED" | "EXPIRED_NO_FILL" | "EXPIRED_OPEN";
+export type ScenarioOutcome = "WIN" | "LOSS" | "CANCELLED" | "NO_FILL" | "OPEN_EXPIRED";
+export interface ScenarioTrack {
+  version: string; status: ScenarioLiveStatus; outcome: ScenarioOutcome | null; final: boolean; source: "BARS" | "QUOTE";
+  filledAt: number | null; closedAt: number | null; r: number | null; mfeR: number | null; maeR: number | null;
+  price: number | null; lastBarAt: number | null; expiresAt: number; reason: string;
+}
+export interface LiveQuote { bid: number; ask: number; at: number }
+export interface ScenarioContext { h4: string | null; h1: string | null; m15Status: string | null; stopDistance: number | null; withinBotRule: boolean | null; invalidation: number | null }
+export interface ScenarioSummary {
+  scenarios: number; filled: number; wins: number; losses: number; cancelled: number; noFill: number;
+  fillRate: number | null; tp1BeforeSl: number | null; avgR: number | null; pfR: number | null; sumR: number | null;
+}
+export interface LoggedScenario {
+  id: string; asOf: number; role: "PRIMARY" | "ALTERNATE"; direction: "BUY" | "SELL"; entry: number; stopLoss: number; takeProfit1: number; takeProfit2: number;
+  rr1: number | null; confidence: number; m15Status: string | null; version: string | null; recordedAt?: number; context: ScenarioContext | null;
+  status: ScenarioLiveStatus | null; outcome: ScenarioOutcome | null; r: number | null; filledAt: number | null; closedAt: number | null;
+  reason: string | null; mfeR: number | null; maeR: number | null; trackerVersion: string | null;
+}
+export interface ScenarioStats {
+  version: string; overall: ScenarioSummary; byRole: Record<string, ScenarioSummary>; byDirection: Record<string, ScenarioSummary>;
+  byConfidence: Record<string, ScenarioSummary>; byH4: Record<string, ScenarioSummary>; byM15: Record<string, ScenarioSummary>;
+  byBotRule: Record<string, ScenarioSummary>; failures: LoggedScenario[];
+  baseline: { tp1BeforeSl: number; pfR: number; pfRUnseen: number; source: string }; minSample: number; enoughSample: boolean;
+}
+export const TRACKER_VERSION: string;
+export const SCENARIO_LOG_FLAG: "ZIQ_MARKET_INTEL_SCENARIO_LOG_ENABLED";
+export const SCENARIO_EXPIRY_MS: number;
+export const SCENARIO_COST: number;
+export const QUOTE_MAX_AGE_MS: number;
+export const SCENARIO_MIN_SAMPLE: number;
+export const SCENARIO_BASELINE: { tp1BeforeSl: number; pfR: number; pfRUnseen: number; source: string };
+export function isScenarioLogEnabled(env?: Record<string, string | undefined>): boolean;
+export function isFinalStatus(status: string): boolean;
+export function trackScenario(
+  s: Pick<Scenario, "direction" | "entry" | "stopLoss" | "takeProfit1"> & Partial<Pick<Scenario, "invalidation">>,
+  opts: { asOf: number; bars?: Bar[]; quote?: LiveQuote | null; now?: number; expiryMs?: number; cost?: number; barMs?: number },
+): ScenarioTrack;
+export function scenarioContext(s: Partial<Scenario>, result?: Partial<ScenarioResult> | null): ScenarioContext;
+export function sameScenarioLevels(a: Pick<Scenario, "role" | "direction" | "entry" | "stopLoss" | "takeProfit1">, b: Pick<Scenario, "role" | "direction" | "entry" | "stopLoss" | "takeProfit1">, tolerance?: number): boolean;
+export function scenarioStats(rows: Partial<LoggedScenario>[], opts?: { failureLimit?: number }): ScenarioStats;

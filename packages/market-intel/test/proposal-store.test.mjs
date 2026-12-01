@@ -23,7 +23,7 @@ async function withJournal(fn) {
 }
 
 test("schema v2 creates a deployed baseline config version equal to today's behavior", async () => {
-  assert.equal(JOURNAL_SCHEMA_VERSION, 2);
+  assert.ok(JOURNAL_SCHEMA_VERSION >= 2);
   await withJournal((j) => {
     const versions = j.listConfigVersions();
     assert.equal(versions.length, 1);
@@ -151,7 +151,7 @@ test("a v1 journal file upgrades to v2 in place and keeps its trades", async () 
     old.exec("PRAGMA user_version = 1");
     old.close();
     const j = await openJournal(file);
-    assert.equal(j.schemaVersion(), 2);
+    assert.equal(j.schemaVersion(), JOURNAL_SCHEMA_VERSION);
     assert.equal(j.countTrades(), 1);
     assert.equal(j.latestConfig().version, 1);
     j.close();

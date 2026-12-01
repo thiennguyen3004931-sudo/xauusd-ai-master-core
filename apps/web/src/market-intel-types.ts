@@ -116,3 +116,34 @@ export interface MarketIntelProposalsOverview {
   audit: { seq: number; at: number; actor: string; action: string; detail: unknown }[];
   dataset: { generatedAt: number; trades: number; splitAt: number } | null;
 }
+
+// Live scenario tracking and the scenario outcome log (read-only).
+export type ScenarioLiveStatus = "WAITING_ENTRY" | "ACTIVE" | "TP1_HIT" | "SL_HIT" | "INVALIDATED" | "EXPIRED_NO_FILL" | "EXPIRED_OPEN";
+export type ScenarioOutcome = "WIN" | "LOSS" | "CANCELLED" | "NO_FILL" | "OPEN_EXPIRED";
+export interface ScenarioTrack {
+  status: ScenarioLiveStatus; outcome: ScenarioOutcome | null; final: boolean; source: "BARS" | "QUOTE";
+  filledAt: number | null; closedAt: number | null; r: number | null; mfeR: number | null; maeR: number | null;
+  price: number | null; lastBarAt: number | null; expiresAt: number; reason: string;
+}
+export interface LoggedScenario {
+  id: string; asOf: number; role: "PRIMARY" | "ALTERNATE"; direction: "BUY" | "SELL"; entry: number; stopLoss: number; takeProfit1: number; takeProfit2: number;
+  rr1: number | null; confidence: number; m15Status: string | null; context: { h4: string | null; h1: string | null; withinBotRule: boolean | null } | null;
+  status: ScenarioLiveStatus | null; outcome: ScenarioOutcome | null; r: number | null; filledAt: number | null; closedAt: number | null; reason: string | null;
+  mfeR: number | null; maeR: number | null;
+}
+export interface ScenarioLiveItem { id: string; role: "PRIMARY" | "ALTERNATE"; direction: "BUY" | "SELL"; entry: number; stopLoss: number; takeProfit1: number; track: ScenarioTrack }
+export interface ScenarioLiveView {
+  enabled: boolean; symbol: string; generatedAt: number; asOf: number | null;
+  quote: { bid: number; ask: number; at: number } | null; quoteFresh: boolean; quoteError?: string;
+  items: ScenarioLiveItem[]; previous: (LoggedScenario & { track: ScenarioTrack | null })[]; logEnabled: boolean; error?: string;
+}
+export interface ScenarioSummary {
+  scenarios: number; filled: number; wins: number; losses: number; cancelled: number; noFill: number;
+  fillRate: number | null; tp1BeforeSl: number | null; avgR: number | null; pfR: number | null; sumR: number | null;
+}
+export interface ScenarioStats {
+  overall: ScenarioSummary; byRole: Record<string, ScenarioSummary>; byDirection: Record<string, ScenarioSummary>; byConfidence: Record<string, ScenarioSummary>;
+  byH4: Record<string, ScenarioSummary>; byM15: Record<string, ScenarioSummary>; byBotRule: Record<string, ScenarioSummary>;
+  failures: LoggedScenario[]; baseline: { tp1BeforeSl: number; pfR: number; pfRUnseen: number; source: string }; minSample: number; enoughSample: boolean;
+}
+export interface ScenarioLogView { enabled: boolean; stats: ScenarioStats | null; recent: LoggedScenario[]; open: number }

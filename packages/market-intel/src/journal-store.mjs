@@ -8,7 +8,9 @@ import { BASELINE_PARAMS, validateParamValue, validateParams } from "./proposals
 
 // v1: trades, mtf_scenarios, audit_log. v2 (feature 1, C2): analysis_runs, proposals, proposal_decisions,
 // config_versions, config_deployments. Every C2 table is append-only (SQLite triggers).
-export const JOURNAL_SCHEMA_VERSION = 2;
+// v3 (scenario log): mtf_scenarios.context (JSON market context) and scenario_outcomes, one append-only
+// outcome per scenario, so a newer scenario never overwrites the result of an older one.
+export const JOURNAL_SCHEMA_VERSION = 3;
 export const DEFAULT_JOURNAL_PATH = ".runtime/market-intel/market-intel.sqlite";
 
 const TRADE_COLUMNS = [
@@ -93,7 +95,20 @@ CREATE TABLE IF NOT EXISTS config_deployments (
   actor TEXT NOT NULL,
   note TEXT
 );
-${["analysis_runs", "proposals", "proposal_decisions", "config_versions", "config_deployments"].map((t) => `
+CREATE TABLE IF NOT EXISTS scenario_outcomes (
+  scenario_id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  r REAL,
+  filled_at REAL,
+  closed_at REAL,
+  reason TEXT,
+  mfe_r REAL,
+  mae_r REAL,
+  tracker_version TEXT NOT NULL
+);
+${["analysis_runs", "scenario_outcomes", "proposals", "proposal_decisions", "config_versions", "config_deployments"].map((t) => `
 CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} is append-only'); END;`).join("")}
 `;
@@ -113,6 +128,9 @@ export async function openJournal(path = DEFAULT_JOURNAL_PATH, { now = () => Dat
     throw new Error(`journal schema ${version} is newer than this code (${JOURNAL_SCHEMA_VERSION})`);
   }
   db.exec(SCHEMA);
+  if (!db.prepare("PRAGMA table_info(mtf_scenarios)").all().some((c) => c.name === "context")) {
+    db.exec("ALTER TABLE mtf_scenarios ADD COLUMN context TEXT");
+  }
   db.exec(`PRAGMA user_version = ${JOURNAL_SCHEMA_VERSION}`);
   if (Number(db.prepare("SELECT COUNT(*) AS n FROM config_versions").get().n) === 0) {
     // Version 1 = today's behavior (every filter OFF), and it is what the bot runs.
@@ -127,10 +145,17 @@ export async function openJournal(path = DEFAULT_JOURNAL_PATH, { now = () => Dat
   const insertTrade = db.prepare(`INSERT INTO trades (${cols.join(", ")}, ingested_at, updated_at) VALUES (${cols.map(() => "?").join(", ")}, ?, ?)`);
   const updateTrade = db.prepare(`UPDATE trades SET ${cols.filter((c) => c !== "id").map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`);
   const scenarioCols = SCENARIO_COLUMNS.map(([c]) => c);
-  const insertScenario = db.prepare(`INSERT OR IGNORE INTO mtf_scenarios (id, ${scenarioCols.join(", ")}, recorded_at) VALUES (?, ${scenarioCols.map(() => "?").join(", ")}, ?)`);
+  const insertScenario = db.prepare(`INSERT OR IGNORE INTO mtf_scenarios (id, ${scenarioCols.join(", ")}, context, recorded_at) VALUES (?, ${scenarioCols.map(() => "?").join(", ")}, ?, ?)`);
   const insertAudit = db.prepare("INSERT INTO audit_log (at, actor, action, detail) VALUES (?, ?, ?, ?)");
 
   const fromRow = (columns, row) => Object.fromEntries(columns.map(([c, k]) => [k, row[c]]));
+  const num = (v) => (v === null || v === undefined ? null : Number(v));
+  const scenarioLogRow = (row) => ({
+    id: row.id, ...fromRow(SCENARIO_COLUMNS, row), recordedAt: Number(row.recorded_at),
+    context: row.context ? JSON.parse(row.context) : null,
+    status: row.o_status ?? null, outcome: row.o_outcome ?? null, r: num(row.o_r), filledAt: num(row.o_filled_at), closedAt: num(row.o_closed_at),
+    reason: row.o_reason ?? null, mfeR: num(row.o_mfe_r), maeR: num(row.o_mae_r), trackerVersion: row.o_tracker_version ?? null,
+  });
 
   function transaction(fn) {
     db.exec("BEGIN");
@@ -173,7 +198,7 @@ export async function openJournal(path = DEFAULT_JOURNAL_PATH, { now = () => Dat
         const at = now();
         for (const r of rows) {
           const id = `${r.asOf}|${r.role}|${r.direction}`;
-          const res = insertScenario.run(id, ...SCENARIO_COLUMNS.map(([, k]) => val(r[k])), at);
+          const res = insertScenario.run(id, ...SCENARIO_COLUMNS.map(([, k]) => val(r[k])), r.context ? JSON.stringify(r.context) : null, at);
           inserted += Number(res.changes);
         }
         return { inserted };
@@ -181,6 +206,28 @@ export async function openJournal(path = DEFAULT_JOURNAL_PATH, { now = () => Dat
     },
     listScenarios({ limit = 500 } = {}) {
       return db.prepare("SELECT * FROM mtf_scenarios ORDER BY as_of DESC LIMIT ?").all(limit).map((row) => fromRow(SCENARIO_COLUMNS, row));
+    },
+    listOpenScenarios({ since = 0, limit = 500 } = {}) {
+      return db.prepare(`SELECT s.* FROM mtf_scenarios s LEFT JOIN scenario_outcomes o ON o.scenario_id = s.id
+        WHERE o.scenario_id IS NULL AND s.as_of >= ? ORDER BY s.as_of ASC LIMIT ?`).all(since, limit).map(scenarioLogRow);
+    },
+    recordScenarioOutcome(o) {
+      if (!o?.scenarioId || !o.status || !o.outcome) throw new Error("scenario outcome needs scenarioId, status and outcome");
+      return transaction(() => {
+        const res = db.prepare(`INSERT OR IGNORE INTO scenario_outcomes (scenario_id, created_at, status, outcome, r, filled_at, closed_at, reason, mfe_r, mae_r, tracker_version)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(String(o.scenarioId), now(), o.status, o.outcome, val(o.r), val(o.filledAt), val(o.closedAt), val(o.reason), val(o.mfeR), val(o.maeR), String(o.trackerVersion ?? "?"));
+        const inserted = Number(res.changes) > 0;
+        if (inserted) insertAudit.run(now(), "system", "SCENARIO_OUTCOME", JSON.stringify({ id: o.scenarioId, status: o.status, outcome: o.outcome, r: o.r ?? null }));
+        return inserted;
+      });
+    },
+    listScenarioLog({ since = null, limit = 1000, finalOnly = false } = {}) {
+      const where = [since === null ? null : "s.as_of >= ?", finalOnly ? "o.scenario_id IS NOT NULL" : null].filter(Boolean);
+      const sql = `SELECT s.*, o.status AS o_status, o.outcome AS o_outcome, o.r AS o_r, o.filled_at AS o_filled_at, o.closed_at AS o_closed_at,
+        o.reason AS o_reason, o.mfe_r AS o_mfe_r, o.mae_r AS o_mae_r, o.tracker_version AS o_tracker_version
+        FROM mtf_scenarios s LEFT JOIN scenario_outcomes o ON o.scenario_id = s.id
+        ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY s.as_of DESC LIMIT ?`;
+      return db.prepare(sql).all(...(since === null ? [] : [since]), limit).map(scenarioLogRow);
     },
     appendAudit({ actor, action, detail = null }) {
       if (!actor || !action) throw new Error("audit entry needs actor and action");

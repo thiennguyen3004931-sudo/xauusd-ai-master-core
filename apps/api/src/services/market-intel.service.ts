@@ -22,7 +22,7 @@ import {
 } from "@xauusd/market-intel";
 import { phase7CLotSettingsService } from "./phase7c-lot-settings.service.js";
 
-export type MarketIntelTimeframe = "M15" | "H1" | "H4";
+export type MarketIntelTimeframe = "M1" | "M15" | "H1" | "H4";
 
 export interface MarketIntelSnapshot {
   enabled: { regimeLibrary: boolean; mtf: boolean };
@@ -66,7 +66,7 @@ function defaultManagementContext(): ManagementContext {
 
 export type CandleLoader = (symbol: string, timeframe: MarketIntelTimeframe, count: number) => Promise<Bar[]>;
 
-const PERIOD_MS: Record<MarketIntelTimeframe, number> = { M15: 15 * 60_000, H1: 60 * 60_000, H4: 4 * 60 * 60_000 };
+const PERIOD_MS: Record<MarketIntelTimeframe, number> = { M1: 60_000, M15: 15 * 60_000, H1: 60 * 60_000, H4: 4 * 60 * 60_000 };
 const SAFETY = { readOnly: true, advisoryOnly: true, orderMutation: false, runtimeMutation: false } as const;
 const M15_MS = 15 * 60_000;
 /** A manual refresh within this window is served from cache, so repeated clicks cannot flood the bridge. */
@@ -75,11 +75,11 @@ let cache: { key: string; at: number; bar: number; value: MarketIntelSnapshot } 
 
 interface BridgeBar { openTime?: number; closeTime: number; open: number; high: number; low: number; close: number; tickVolume?: number }
 
-function bridgeBaseUrl(): string {
+export function bridgeBaseUrl(): string {
   return (process.env.MT5_BRIDGE_BASE_URL ?? "http://127.0.0.1:8765").trim().replace(/\/$/, "");
 }
 
-function bridgeApiKey(): string {
+export function bridgeApiKey(): string {
   return process.env.MT5_BRIDGE_API_KEY?.trim() || process.env.MT5_API_KEY?.trim() || "";
 }
 
