@@ -10,6 +10,8 @@ on:
       - 'apps/api/src/app.ts'
       - 'apps/web/src/pages/Phase7COfflineBacktestPage.tsx'
       - 'apps/web/src/phase7c-offline-backtest-types.ts'
+      - 'apps/web/src/phase7c-offline-backtest-ready.ts'
+      - 'apps/web/test/phase7c-offline-backtest-ready.test.ts'
       - '.github/workflows/phase7c-offline-backtest-page-ci.yml'
   workflow_dispatch:
 
@@ -36,6 +38,8 @@ jobs:
           node-version: '24'
       - name: Simulator, toggles and web request tests
         run: node --test scripts/backtest/*.test.mjs
+      - name: Run-button disabled reason (web helper)
+        run: node --test apps/web/test/phase7c-offline-backtest-ready.test.ts
       - run: pnpm install --frozen-lockfile
       - name: API service tests
         working-directory: apps/api

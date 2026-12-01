@@ -10,10 +10,12 @@
 // scripts/run-phase7b-demo-controller.ts (it is not exported there).
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const pkg = (name) => path.join(root, "packages", name, "dist", "index.js");
+/** import() needs a file:// URL: a raw "C:\\..." path fails on Windows (ERR_UNSUPPORTED_ESM_URL_SCHEME). */
+export const packageModuleUrl = (name) => pathToFileURL(pkg(name)).href;
 
 export const M5_MS = 5 * 60_000;
 export const M15_MS = 15 * 60_000;
@@ -152,11 +154,11 @@ function rollingSma(values, period) {
  * directions and moving averages. Expensive (~3 ms per M15 bar); cache with saveCache().
  */
 export async function precomputeReplay({ m15, m5, regimeWindow = 320, onProgress } = {}) {
-  const { AnalysisPipeline } = await import(pkg("analysis-engine"));
-  const { IndicatorPipeline } = await import(pkg("indicators"));
-  const { MarketRegimeClassifier, RangeBoundaryUtils, defaultStrategyEngineConfig } = await import(pkg("strategy-engine"));
-  const { Timeframe } = await import(pkg("market-data"));
-  const { phase7BSupertrend } = await import(pkg("risk-engine"));
+  const { AnalysisPipeline } = await import(packageModuleUrl("analysis-engine"));
+  const { IndicatorPipeline } = await import(packageModuleUrl("indicators"));
+  const { MarketRegimeClassifier, RangeBoundaryUtils, defaultStrategyEngineConfig } = await import(packageModuleUrl("strategy-engine"));
+  const { Timeframe } = await import(packageModuleUrl("market-data"));
+  const { phase7BSupertrend } = await import(packageModuleUrl("risk-engine"));
 
   const analysisPipeline = new AnalysisPipeline();
   const indicatorPipeline = new IndicatorPipeline();
