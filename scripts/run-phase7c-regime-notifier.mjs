@@ -1,4 +1,5 @@
-import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 import { dirname, join, resolve } from "node:path";
 
 const fallbackToken = requiredEnv("ZIQ_TELEGRAM_BOT_TOKEN");
@@ -284,9 +285,7 @@ async function loadJsonState(file) {
 
 async function saveJsonState(file, nextState) {
   await mkdir(dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(nextState, null, 2)}\n`, "utf8");
-  await rename(temporary, file);
+  writeStateFileAtomicSync(file, `${JSON.stringify(nextState, null, 2)}\n`);
 }
 
 function firstNumber(object, keys) {

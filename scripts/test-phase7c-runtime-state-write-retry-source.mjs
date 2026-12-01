@@ -14,6 +14,8 @@ const RUNTIMES = [
   "scripts/run-phase7c-sideway-controller.mjs",
   "scripts/run-phase7c-health-watchdog.mjs",
   "scripts/run-phase7c-auto-journal.mjs",
+  "scripts/run-phase7c-telegram-mode-controller.mjs",
+  "scripts/run-phase7c-regime-notifier.mjs",
 ];
 
 for (const relative of RUNTIMES) {
@@ -26,8 +28,11 @@ for (const relative of RUNTIMES) {
     );
   });
 
-  test(`${relative} has no bare renameSync for state files`, () => {
+  test(`${relative} has no bare rename for state files`, () => {
     assert.doesNotMatch(source, /\bfs\.renameSync\s*\(/);
+    // fs/promises rename: an EPERM inside the Telegram controller's catch block
+    // is an unhandled rejection at top level and kills the process.
+    assert.doesNotMatch(source, /\bawait\s+rename\s*\(/);
   });
 }
 

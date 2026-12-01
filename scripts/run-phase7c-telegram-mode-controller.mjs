@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import net from "node:net";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { writeStateFileAtomicSync } from "./phase7c-atomic-state-write.mjs";
 import { dirname, resolve } from "node:path";
 import {
   isExpiredTelegramCallbackError,
@@ -416,9 +417,7 @@ async function writeStatus(next) {
     updatedAtIso: new Date(next.updatedAt ?? now).toISOString(),
   };
   await mkdir(dirname(statusFile), { recursive: true });
-  const temporary = `${statusFile}.${process.pid}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-  await rename(temporary, statusFile);
+  writeStateFileAtomicSync(statusFile, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 function requiredEnv(name) {
