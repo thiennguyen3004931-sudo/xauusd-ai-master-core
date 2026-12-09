@@ -4,6 +4,7 @@ import {
   getPhase7CAccountModeState,
 } from "../services/phase7c-account-mode.service";
 import {
+  getPhase7CCanonicalDeals,
   getPhase7CCanonicalPositionRealizedDeals,
 } from "../services/phase7c-canonical-deal-ledger.service";
 import { resolvePhase7CDailyRecoveryMagicNumbers } from "../services/phase7c-daily-recovery-view.service";
@@ -92,6 +93,69 @@ router.get("/position-realized", async (req: Request, res: Response) => {
   } catch (error) {
     res.status(503).json({
       error: error instanceof Error ? error.message : "Canonical realized accounting failed.",
+    });
+  }
+});
+
+// Read-only window of canonical XAUUSD deals for the controller account guard
+// (rolling loss and consecutive-loss limits). Controllers never read broker
+// deal history directly; they ask this view, like the daily P/L stop does.
+router.get("/deals", async (req: Request, res: Response) => {
+  try {
+    const symbol = String(req.query.symbol ?? "XAUUSD").trim().toUpperCase();
+    if (symbol !== "XAUUSD") {
+      res.status(400).json({ error: "Canonical Phase 7C deal window currently supports XAUUSD only." });
+      return;
+    }
+
+    const telemetry = await getMt5Telemetry(symbol);
+    const accountModeState = getPhase7CAccountModeState();
+    if (
+      !telemetry.reachable ||
+      !telemetry.health?.connected ||
+      !accountModeAllowsBroker(telemetry.health.accountMode, accountModeState)
+    ) {
+      res.status(503).json({
+        error: `Canonical deal window requires connected ${accountModeState.accountMode} MT5 telemetry matching configured account mode.`,
+      });
+      return;
+    }
+
+    const brokerNow = Number(telemetry.quote?.timestamp ?? Date.now());
+    const requestedToMs = Number(req.query.toMs ?? brokerNow);
+    const toMs = Number.isFinite(requestedToMs) && requestedToMs > 0
+      ? Math.min(requestedToMs + 1, brokerNow + 1)
+      : brokerNow + 1;
+    const fromMs = Number(req.query.fromMs);
+    if (!Number.isFinite(fromMs) || fromMs < 0 || fromMs >= toMs || toMs - fromMs > 31 * DAY_MS + 1) {
+      res.status(400).json({ error: "fromMs is required and the window must be at most 31 days." });
+      return;
+    }
+
+    const deals = await getPhase7CCanonicalDeals({ telemetry, symbol, fromMs, toMs });
+    res.setHeader("cache-control", "no-store");
+    res.json({
+      source: "CANONICAL_MT5_DEAL_LEDGER",
+      readOnly: true,
+      symbol,
+      fromMs,
+      toMs,
+      dealCount: deals.length,
+      deals: deals.map((deal) => ({
+        ticket: deal.ticket,
+        positionId: deal.positionId,
+        side: deal.side,
+        entry: deal.entry,
+        volume: deal.volume,
+        netPnl: deal.netPnl,
+        magic: deal.magic,
+        timestamp: deal.timestamp,
+        isTradingDeal: deal.isTradingDeal,
+      })),
+    });
+  } catch (error) {
+    res.status(503).json({
+      error: error instanceof Error ? error.message : "Canonical deal window failed.",
     });
   }
 });

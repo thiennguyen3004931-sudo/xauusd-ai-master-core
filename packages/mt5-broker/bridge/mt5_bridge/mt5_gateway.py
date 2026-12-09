@@ -736,6 +736,10 @@ class Mt5Gateway:
         replay = self._reserve_or_replay(key)
         if replay is not None:
             return replay
+        # Once order_send has been called the broker may have executed the
+        # command even if the response is lost. Keep the reservation so a
+        # retry with the same commandId cannot close or modify twice.
+        send_started = False
         try:
             self._require_trading()
             with self._lock:
@@ -764,12 +768,14 @@ class Mt5Gateway:
                     "type_time": self.mt5.ORDER_TIME_GTC,
                     "type_filling": self._resolve_filling(info, "IOC", pending=False),
                 }
+                send_started = True
                 result = self.mt5.order_send(payload)
             response = self._command_from_result(request.commandId, result, f"Closed {volume} lots from {ticket}")
             self.ledger.complete(key, response)
             return response
         except Exception:
-            self.ledger.release(key)
+            if not send_started:
+                self.ledger.release(key)
             raise
 
     def modify_position(self, ticket: str, request: ModifyRequest) -> dict[str, Any]:
@@ -777,6 +783,10 @@ class Mt5Gateway:
         replay = self._reserve_or_replay(key)
         if replay is not None:
             return replay
+        # Once order_send has been called the broker may have executed the
+        # command even if the response is lost. Keep the reservation so a
+        # retry with the same commandId cannot close or modify twice.
+        send_started = False
         try:
             self._require_trading()
             with self._lock:
@@ -796,12 +806,14 @@ class Mt5Gateway:
                     "magic": self.settings.magic_number,
                     "comment": self._comment(request.commandId),
                 }
+                send_started = True
                 result = self.mt5.order_send(payload)
             response = self._command_from_result(request.commandId, result, f"Modified protection for {ticket}")
             self.ledger.complete(key, response)
             return response
         except Exception:
-            self.ledger.release(key)
+            if not send_started:
+                self.ledger.release(key)
             raise
 
     def _reserve_or_replay(self, key: str) -> dict[str, Any] | None:

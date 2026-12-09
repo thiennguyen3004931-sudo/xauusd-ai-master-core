@@ -26,6 +26,8 @@ import {
 } from "./phase7c-stop-monotonicity.mjs";
 import { fastMoveProfitLockCandidate } from "./phase7c-fast-move-profit-lock.mjs";
 import { checkDailyPnlStopViaControlApi } from "./phase7c-daily-pnl-stop.mjs";
+import { evaluateTrendRiskCap, resolveTrendMaxRiskPercent } from "./phase7c-trend-risk-cap.mjs";
+import { checkAccountGuard, resolveAccountGuardConfig } from "./phase7c-account-guard.mjs";
 import {
   breakEvenSnapshot,
   entryBreakEvenSnapshot,
@@ -51,6 +53,7 @@ type Health = {
   accountMode?: "demo" | "contest" | "real";
   server?: string;
   accountBalance?: number;
+  accountEquity?: number;
   timestamp: number;
 };
 
@@ -289,6 +292,9 @@ const FAST_MOVE_PROFIT_LOCK_GIVEBACK_PRICE = 10;
 const pullbackWaitMinutes = 15;
 // Fail closed: an invalid ZIQ_PHASE7C_BREAK_EVEN_* value stops the controller at start.
 const breakEvenConfig = resolvePhase7CBreakEvenConfig();
+// Fail closed: an invalid TREND risk cap or account-guard limit stops the controller at start.
+const trendMaxRiskPercent = resolveTrendMaxRiskPercent();
+const accountGuardConfig = resolveAccountGuardConfig();
 const pullbackEntryService = new Phase7BPullbackEntryService();
 const DAILY_RECOVERY_MIN_TP_DISTANCE = 6;
 const DAILY_RECOVERY_MAX_TP_DISTANCE = 10;
@@ -928,6 +934,22 @@ async function submitTrendEntry(
     return "REJECTED";
   }
 
+  // Account guard (default ON): equity drawdown from peak, rolling 7-day loss
+  // and consecutive-loss cooldown. Blocks new entries only; fail closed.
+  const guardHealth = await get<Health>("/health");
+  const accountGuard = await checkAccountGuard({
+    config: accountGuardConfig,
+    accountLogin: guardHealth.accountLogin,
+    equity: Number(guardHealth.accountEquity),
+    nowMs: Date.now(),
+    botMagicNumbers: dailyBotMagicNumbers,
+    fetchDeals: (fromMs: number, toMs: number) => readPhase7CCanonicalDealWindow(fromMs, toMs),
+  });
+  if (accountGuard.blocked) {
+    journal("ENTRY_ACCOUNT_GUARD_BLOCK", { signalId: signal.id, side: signal.side, entryState, accountGuard });
+    return "REJECTED";
+  }
+
   const dailyRecovery = await resolveDailyRecoveryPlan(quote, spec);
   const takeProfit = dailyRecovery.mode === "RECOVERY_TP"
     ? roundPrice(
@@ -948,6 +970,18 @@ async function submitTrendEntry(
   const estimatedRiskPercent = Number(accountBalance) > 0
     ? estimatedRiskUsd / Number(accountBalance) * 100
     : null;
+  // TREND lot is fixed, so cap the cash risk at the initial SL as % of balance.
+  const trendRiskCap = evaluateTrendRiskCap({
+    stopDistance,
+    cashPerPriceUnitPerLot,
+    volume: fixedVolume,
+    accountBalance: Number(accountBalance),
+    maxRiskPercent: trendMaxRiskPercent,
+  });
+  if (!trendRiskCap.allowed) {
+    journal("ENTRY_RISK_CAP_BLOCK", { signalId: signal.id, side: signal.side, entryState, volume: fixedVolume, stopDistance, trendRiskCap });
+    return "REJECTED";
+  }
   const partialTarget = roundPrice(
     signal.side === "BUY" ? marketEntry + 10 : marketEntry - 10,
     spec.digits,
@@ -1334,6 +1368,26 @@ async function readPhase7CDailyPnlStopStatus(): Promise<unknown> {
     });
     if (!response.ok) throw new Error(`Daily P/L stop status HTTP ${response.status}.`);
     return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Canonical deal window from the control API (same ledger as the daily P/L stop).
+async function readPhase7CCanonicalDealWindow(fromMs: number, toMs: number): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  try {
+    const query = new URLSearchParams({ symbol, fromMs: String(fromMs), toMs: String(toMs) });
+    const response = await fetch(`${phase7cControlApiBase}/api/v1/phase7c-canonical-ledger/deals?${query.toString()}`, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Canonical deal window HTTP ${response.status}.`);
+    const body = await response.json() as { deals?: unknown };
+    return body?.deals;
   } finally {
     clearTimeout(timeout);
   }

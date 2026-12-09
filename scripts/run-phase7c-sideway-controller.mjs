@@ -36,6 +36,7 @@ import {
 } from "./phase7c-stop-monotonicity.mjs";
 import { fastMoveProfitLockCandidate } from "./phase7c-fast-move-profit-lock.mjs";
 import { checkDailyPnlStopViaControlApi } from "./phase7c-daily-pnl-stop.mjs";
+import { checkAccountGuard, resolveAccountGuardConfig } from "./phase7c-account-guard.mjs";
 import {
   breakEvenSnapshot,
   entryBreakEvenSnapshot,
@@ -108,6 +109,8 @@ const FAST_MOVE_PROFIT_LOCK_ACTIVATION_PRICE = 10;
 const FAST_MOVE_PROFIT_LOCK_GIVEBACK_PRICE = 10;
 // Fail closed: an invalid ZIQ_PHASE7C_BREAK_EVEN_* value stops the controller at start.
 const breakEvenConfig = resolvePhase7CBreakEvenConfig();
+// Fail closed: an invalid account-guard limit stops the controller at start.
+const accountGuardConfig = resolveAccountGuardConfig();
 const deviationPoints = clampInteger(process.env.MT5_DEVIATION_POINTS, 50, 1, 10000);
 const allowReal = truthy(process.env.MT5_ALLOW_REAL_ACCOUNT);
 const allowedLogins = new Set(
@@ -604,6 +607,25 @@ async function cycle() {
   });
   if (dailyPnlStop.blocked) {
     journal("ENTRY_DAILY_PNL_STOP_BLOCK", { closeTime, side, volume, dailyPnlStop });
+    return;
+  }
+
+  // Account guard (default ON): equity drawdown from peak, rolling 7-day loss
+  // and consecutive-loss cooldown. Blocks new entries only; fail closed.
+  const guardHealth = await bridgeGet("/health");
+  const accountGuard = await checkAccountGuard({
+    config: accountGuardConfig,
+    accountLogin: guardHealth?.accountLogin,
+    equity: Number(guardHealth?.accountEquity),
+    nowMs: Date.now(),
+    botMagicNumbers: dailyBotMagicNumbers,
+    // Canonical deal window from the control API (same ledger as the daily P/L stop).
+    fetchDeals: async (fromMs, toMs) => (await controlGet(
+      `/api/v1/phase7c-canonical-ledger/deals?symbol=${encodeURIComponent(symbol)}&fromMs=${fromMs}&toMs=${toMs}`,
+    ))?.deals,
+  });
+  if (accountGuard.blocked) {
+    journal("ENTRY_ACCOUNT_GUARD_BLOCK", { closeTime, side, volume, accountGuard });
     return;
   }
 
