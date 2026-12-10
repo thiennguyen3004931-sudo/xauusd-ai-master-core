@@ -88,7 +88,7 @@ def settings(path: Path, broker_symbol: str) -> Settings:
 
 class DealHistoryCanonicalSymbolTests(unittest.TestCase):
     def assert_canonical_deal_symbol(self, broker_symbol: str):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             ledger_path = Path(directory) / "ledger.sqlite3"
             ledger = IdempotencyLedger(ledger_path)
             gateway = Mt5Gateway(

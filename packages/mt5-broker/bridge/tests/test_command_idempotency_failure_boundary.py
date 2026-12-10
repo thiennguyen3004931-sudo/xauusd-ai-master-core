@@ -17,7 +17,9 @@ class CommandIdempotencyFailureBoundaryTests(unittest.TestCase):
     gateway_class = Mt5Gateway
 
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
+        # Windows can briefly keep a just-closed SQLite file pending delete
+        # (WinError 145 on rmdir); cleanup must not turn a passing test red.
+        self.directory = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.path = Path(self.directory.name) / "ledger.sqlite3"
         self.ledger = IdempotencyLedger(self.path)
         self.fake = FakeMt5()
