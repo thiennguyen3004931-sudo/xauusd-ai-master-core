@@ -63,3 +63,14 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 | Còn lại | Không làm gì |
 
 `reducedLot` ném lỗi nếu hệ số > 1, nên đường này không thể tăng lot. Bật lại chiến lược đã tạm dừng là bước lên bậc và cần duyệt.
+
+## P3 — sức khoẻ chiến lược trên API và web
+
+- Thư viện: `packages/market-intel/src/brain-health.mjs` (`strategyHealthReport`). Mỗi chiến lược khai báo được chấm
+  theo luật P1, so với **backtest của chính nó** (R TB và mức sụt tệ nhất).
+- R của lệnh thật: lấy `r` nếu có; nếu không, ước tính `lãi/lỗ ÷ (lot × 100 × 8)` (8 giá = giữa dải SL 6–10).
+  Đây là ước tính; P5 sẽ lưu SL ban đầu để tính R chính xác.
+- Nếu backtest của chiến lược có R TB ≤ 0, thẻ hiện "backtest chưa có lợi thế".
+- API: `GET /api/v1/market-intel/brain/health` (chỉ đọc). Nguồn: nhật ký (`ZIQ_MARKET_INTEL_JOURNAL_ENABLED`) và dataset
+  backtest (`ZIQ_MARKET_INTEL_PROPOSAL_DATASET`). Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED`.
+- Web: thẻ "Bộ não: sức khoẻ từng chiến lược" trên trang Market Intel, có cột "Bộ não sẽ làm". **Bản này chỉ hiển thị, chưa nối vào bot.**

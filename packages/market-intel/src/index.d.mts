@@ -197,3 +197,17 @@ export const HEALTH_RULE: { minTrades: number; recentWindow: number; degradedPro
 export function classifyHealth(trades: { openedAt: number; r: number }[], expectation: { avgR: number; maxDrawdownR: number } | null | undefined, rule?: typeof HEALTH_RULE): HealthResult;
 export function reducedLot(lot: number, multiplier: number): number;
 export function autoRiskAction(strategy: StrategyDeclaration | null, health: Pick<HealthResult, "status"> & Partial<HealthResult>): AutoRiskAction;
+
+// Brain P3 — strategy health report.
+export interface StrategyHealthEntry {
+  strategyId: string; label: string; stage: LifecycleStage; runtime: boolean; health: HealthResult; noEdge: boolean;
+  expectation: { avgR: number; maxDrawdownR: number; trades: number } | null; action: AutoRiskAction;
+  stats: PerformanceStats; byRegime: GroupStats[]; bySide: GroupStats[];
+}
+export interface StrategyHealthReport { version: string; generatedAt: number; strategies: StrategyHealthEntry[]; applyTo: "NEW_POSITIONS_ONLY" }
+export const BRAIN_HEALTH_VERSION: string;
+export const USD_PER_PRICE_PER_LOT: number;
+export const DEFAULT_STOP_PRICE: number;
+export function tradeR(trade: { r?: number | null; netPnl?: number; volume?: number }, opts?: { stopPrice?: number }): number | null;
+export function expectationFromTrades(trades: Array<{ openedAt: number; r?: number | null; netPnl?: number; volume?: number }>, opts?: { stopPrice?: number }): { avgR: number; maxDrawdownR: number; trades: number } | null;
+export function strategyHealthReport(input?: { trades?: Array<Record<string, unknown>>; backtestTrades?: Array<Record<string, unknown>>; strategies?: readonly StrategyDeclaration[]; now?: number; stopPrice?: number }): StrategyHealthReport;
