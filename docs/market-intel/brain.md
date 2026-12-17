@@ -74,3 +74,17 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 - API: `GET /api/v1/market-intel/brain/health` (chỉ đọc). Nguồn: nhật ký (`ZIQ_MARKET_INTEL_JOURNAL_ENABLED`) và dataset
   backtest (`ZIQ_MARKET_INTEL_PROPOSAL_DATASET`). Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED`.
 - Web: thẻ "Bộ não: sức khoẻ từng chiến lược" trên trang Market Intel, có cột "Bộ não sẽ làm". **Bản này chỉ hiển thị, chưa nối vào bot.**
+
+## P4 — phòng thí nghiệm giả thuyết
+
+- Thư viện: `packages/market-intel/src/hypothesis-lab.mjs`. Giả thuyết là bộ lọc khai báo ("chỉ giữ lệnh khi…") trên các trường
+  biết được lúc vào lệnh (`strategy`, `side`, `productionRegime`, `libraryState`, `alignment`, `session`, `entryType`), 1–4 điều kiện.
+  Người, bộ não hoặc LLM đều đề xuất được, nhưng không ai viết được code tuỳ ý vào đây.
+- **Đăng ký trước:** file `docs/market-intel/hypotheses/<kỳ>.json` được commit trước khi chạy; mỗi giả thuyết có hash sha256.
+  Sửa sau khi đăng ký thì `evaluateHypothesis` từ chối.
+- **Luật ĐẠT** (tất cả phải đúng): ≥ 30 lệnh ở giai đoạn chưa dùng; PF chưa dùng > 1,20 + 0,05 × (số giả thuyết đã thử trong kỳ − 1);
+  kỳ vọng > 0; ≥ 4/6 fold walk-forward có lãi; đối chứng ngẫu nhiên 400 lần p ≤ 0,05; bỏ 5 lệnh lời nhất vẫn PF > 1.
+  Ngân sách tối đa 10 giả thuyết mỗi kỳ.
+- Script: `node scripts/market-intel/hypothesis-lab.mjs --dataset <proposal-dataset.json> --registry docs/market-intel/hypotheses/2026-12.json --md <báo cáo.md>`.
+- Kỳ 2026-12: 3 giả thuyết, **cả 3 KHÔNG ĐẠT** (xem `docs/research/brain-hypothesis-lab-2026-12-report.md`). Gần nhất là
+  "bỏ lệnh ngược xu hướng và lúc Chuyển tiếp": PF chưa dùng 0,84 → 1,17, p = 0,0025, nhưng chưa qua ngưỡng 1,30 và bỏ 5 lệnh lời nhất còn PF 0,95.
