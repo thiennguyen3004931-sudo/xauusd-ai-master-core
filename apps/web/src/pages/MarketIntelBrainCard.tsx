@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { getMarketIntelBrainHealth } from "../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, Button, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { getMarketIntelBrainHealth, getMarketIntelBrainRiskGuard, resumeMarketIntelBrainStrategy } from "../api";
 import type { BrainHealthStatus, BrainStrategyHealth } from "../market-intel-types";
 
 const STATUS: Record<BrainHealthStatus, { label: string; color: "default" | "success" | "info" | "warning" | "error" }> = {
@@ -16,6 +16,33 @@ function actionText(s: BrainStrategyHealth): string {
   if (s.action.action === "REDUCE_RISK") return `Giảm lot ${s.action.lotBefore} → ${s.action.lotAfter} cho lệnh mới`;
   if (s.action.action === "PAUSE_NEW_ENTRIES") return "Tạm dừng lệnh mới, chuyển về chạy bóng";
   return "Không";
+}
+
+function RiskGuard() {
+  const client = useQueryClient();
+  const guard = useQuery({ queryKey: ["market-intel-brain-guard"], queryFn: getMarketIntelBrainRiskGuard, retry: false });
+  const resume = useMutation({ mutationFn: resumeMarketIntelBrainStrategy, onSuccess: () => client.invalidateQueries({ queryKey: ["market-intel-brain-guard"] }) });
+  const g = guard.data;
+  if (!g) return null;
+  const paused = Object.entries(g.state?.strategies ?? {}).filter(([, v]) => v.pauseNewEntries);
+  return (
+    <>
+      <Typography variant="subtitle2" fontWeight={800} sx={{ mt: 2 }}>Khoá rủi ro tự động</Typography>
+      {!g.autoEnabled && <Typography variant="body2">Đang tắt (ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED). Bộ não chỉ hiển thị, không tạm dừng chiến lược nào.</Typography>}
+      {!g.valid && <Alert severity="error" sx={{ mt: 1 }}>File khoá rủi ro không hợp lệ ({g.error}). Bot đang chặn lệnh mới cho tới khi sửa file.</Alert>}
+      {paused.map(([id, v]) => (
+        <Alert key={id} severity="warning" sx={{ mt: 1 }} action={<Button size="small" disabled={resume.isPending} onClick={() => resume.mutate(id)}>Bật lại</Button>}>
+          {id}: bộ não đã tạm dừng lệnh mới. {(v.reasons ?? []).join(" ")}
+        </Alert>
+      ))}
+      {(g.state?.recommendations ?? []).map((r) => (
+        <Alert key={`${r.strategyId}-${r.at}`} severity="info" sx={{ mt: 1 }}>
+          Đề xuất giảm lot {r.strategyId}: {r.lotBefore} → {r.lotAfter}. Bộ não không tự đổi lot. {r.reasons.join(" ")}
+        </Alert>
+      ))}
+      {resume.error && <Alert severity="error" sx={{ mt: 1 }}>{resume.error instanceof Error ? resume.error.message : "Bật lại thất bại."}</Alert>}
+    </>
+  );
 }
 
 export function MarketIntelBrainCard() {
@@ -59,6 +86,7 @@ export function MarketIntelBrainCard() {
                 ))}
               </TableBody>
             </Table>
+            <RiskGuard />
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>{data.note}</Typography>
           </>
         )}

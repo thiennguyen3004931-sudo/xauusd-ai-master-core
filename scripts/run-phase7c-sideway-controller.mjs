@@ -36,6 +36,7 @@ import {
 } from "./phase7c-stop-monotonicity.mjs";
 import { fastMoveProfitLockCandidate } from "./phase7c-fast-move-profit-lock.mjs";
 import { checkDailyPnlStopViaControlApi } from "./phase7c-daily-pnl-stop.mjs";
+import { checkBrainRiskGuard } from "./phase7c-brain-risk-guard.mjs";
 import {
   breakEvenSnapshot,
   entryBreakEvenSnapshot,
@@ -604,6 +605,14 @@ async function cycle() {
   });
   if (dailyPnlStop.blocked) {
     journal("ENTRY_DAILY_PNL_STOP_BLOCK", { closeTime, side, volume, dailyPnlStop });
+    return;
+  }
+
+  // Brain risk guard (owner-enabled, default OFF): may only pause new SIDEWAY entries.
+  // Never changes lot/SL/TP and never touches open positions.
+  const brainRiskGuard = checkBrainRiskGuard({ strategyId: "SIDEWAY" });
+  if (brainRiskGuard.blocked) {
+    journal("ENTRY_BRAIN_RISK_GUARD_BLOCK", { closeTime, side, volume, brainRiskGuard });
     return;
   }
 
