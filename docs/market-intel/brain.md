@@ -123,7 +123,7 @@ có backtest chưa có lợi thế (R TB −0,049 và −0,070), nên đề xu�
 ## Bật thử trên DEMO (thứ tự khuyến nghị)
 
 1. Merge P1–P6, triển khai bằng script Phase 7C có bảo vệ (bot PAUSE, không lệnh XAUUSD).
-2. Đặt cho API: `ZIQ_MARKET_INTEL_JOURNAL_ENABLED=true`, `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED=true`. Chỉ xem thẻ Bộ não vài tuần.
+2. Bật hai cờ `ZIQ_MARKET_INTEL_JOURNAL_ENABLED` và `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (giá trị true) cho dịch vụ API. Chỉ xem thẻ Bộ não vài tuần.
 3. Tạo dataset backtest (`pnpm backtest` rồi `pnpm market-intel:proposal-dataset`) và chạy phòng thí nghiệm để có kỳ vọng so sánh.
 4. Khi đã quen, trên DEMO bật `ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED=true`; kiểm `PHASE7C_RUNTIME_ROOT` của API và hai controller trùng nhau.
 5. Chỉ cân nhắc LIVE sau ≥ 30 lệnh DEMO.
