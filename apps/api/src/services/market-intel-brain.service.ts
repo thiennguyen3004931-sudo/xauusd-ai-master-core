@@ -3,7 +3,8 @@
 // Read-only: it never sends, modifies or closes orders and never changes BOT_MODE, LIVE ARM, lot or strategy.
 // OFF unless ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED = true.
 import { existsSync, readFileSync } from "node:fs";
-import { isJournalEnabled, isStrategyRegistryEnabled, strategyHealthReport, HEALTH_RULE } from "@xauusd/market-intel";
+import path from "node:path";
+import { isJournalEnabled, isStrategyRegistryEnabled, strategyHealthReport, weeklyInsight, HEALTH_RULE } from "@xauusd/market-intel";
 import { openJournal } from "@xauusd/market-intel/journal-store";
 import { journalPath as defaultJournalPath } from "./market-intel-journal.service";
 import { datasetPath as defaultDatasetPath } from "./market-intel-proposals.service";
@@ -121,5 +122,43 @@ export function startBrainAutoRiskScheduler(env: Env = process.env): boolean {
   autoRiskTimer = setInterval(tick, 60 * 60_000);
   autoRiskTimer.unref?.();
   setTimeout(tick, 90_000).unref?.();
+  return true;
+}
+
+// ---- Brain P6: weekly insight (deterministic text from P3 health + P4 lab results) ----
+export function hypothesisLabResultPath(env: Env = process.env): string {
+  const configured = env.ZIQ_BRAIN_HYPOTHESIS_LAB_RESULT?.trim();
+  if (configured) return path.resolve(configured);
+  const root = env.PHASE7C_RUNTIME_ROOT?.trim();
+  return root ? path.resolve(root, "market-intel", "hypothesis-lab.json") : path.resolve(process.cwd(), ".runtime", "market-intel", "hypothesis-lab.json");
+}
+
+function loadLabResults(file: string): unknown[] {
+  if (!existsSync(file)) return [];
+  const d = JSON.parse(readFileSync(file, "utf8")) as { results?: unknown[] };
+  return Array.isArray(d.results) ? d.results : [];
+}
+
+export async function getBrainInsight({ env = process.env, labFile = hypothesisLabResultPath(env), now = Date.now(), ...rest }: { env?: Env; labFile?: string; now?: number; journalPath?: string; datasetPath?: string } = {}) {
+  const health = await getBrainHealth({ env, now, ...rest });
+  if (!health.enabled) return { enabled: false as const };
+  return { enabled: true as const, ...weeklyInsight({ health: health as never, lab: loadLabResults(labFile), now }), safety: SAFETY };
+}
+
+let insightTimer: ReturnType<typeof setInterval> | null = null;
+export function startBrainWeeklyInsight(env: Env = process.env, notify = (t: string) => notifyTelegram(t, env)): boolean {
+  if (!isStrategyRegistryEnabled(env) || String(env.ZIQ_BRAIN_WEEKLY_INSIGHT_TELEGRAM ?? "").trim().toLowerCase() !== "true" || insightTimer) return false;
+  let lastSentWeek = -1;
+  const tick = () => {
+    const week = Math.floor(Date.now() / (7 * 86_400_000));
+    if (week === lastSentWeek) return;
+    lastSentWeek = week;
+    void getBrainInsight({ env }).then((r) => (r.enabled ? notify(r.text) : undefined)).catch((error) => {
+      console.warn(`BRAIN_INSIGHT=ERROR|${error instanceof Error ? error.message : String(error)}`);
+    });
+  };
+  insightTimer = setInterval(tick, 6 * 60 * 60_000);
+  insightTimer.unref?.();
+  setTimeout(tick, 120_000).unref?.();
   return true;
 }

@@ -168,3 +168,6 @@ export interface MarketIntelBrainRiskGuard {
     recommendations?: Array<{ strategyId: string; lotBefore: number | null; lotAfter: number | null; reasons: string[]; at: number }>;
   };
 }
+export type MarketIntelBrainInsight =
+  | { enabled: false }
+  | { enabled: true; generatedAt: number; headline: string; sections: Array<{ title: string; lines: string[] }>; proposals: Array<{ kind: string; text: string }>; text: string };

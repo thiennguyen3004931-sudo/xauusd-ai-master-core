@@ -103,3 +103,27 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 - Không có file, hoặc `enabled: false` → bot chạy đúng baseline. Có file mà hỏng → chặn lệnh mới (an toàn trước).
 - Chưa dùng trên máy thật. Bật trên DEMO trước, cùng lúc kiểm `PHASE7C_RUNTIME_ROOT` của API và controller trỏ cùng một thư mục;
   nếu lệch, khoá sẽ không có hiệu lực (bot chạy như baseline).
+
+## P6 — nhận định của bộ não
+
+- Thư viện: `packages/market-intel/src/brain-insight.mjs` (`weeklyInsight`). Ghép kết quả sức khoẻ (P3) và phòng thí nghiệm (P4)
+  thành bản nhận định tiếng Việt: tiêu đề, sức khoẻ từng chiến lược, giả thuyết đã kiểm, đề xuất.
+- **Không dùng LLM ở bản này.** Mọi câu được dựng từ con số đã tính, có test chặn số lạ, nên không thể bịa số. Không gửi dữ liệu
+  tài khoản ra dịch vụ bên ngoài và không cần API key. Nếu sau này muốn diễn đạt tự nhiên hơn bằng LLM, cần anh quyết:
+  API key đặt trên máy bot, chi phí theo lượt, và dữ liệu giao dịch sẽ gửi tới nhà cung cấp.
+- Đề xuất chỉ có các loại: tạm dừng, giảm lot (anh tự đổi), giữ lot nhỏ khi backtest chưa có lợi thế, đưa giả thuyết ĐẠT vào chạy bóng
+  (cần anh duyệt), hoặc "không đổi chiến lược". Không có loại đề xuất tăng rủi ro.
+- API: `GET /api/v1/market-intel/brain/insight`. Web: khung "Nhận định của bộ não" trên thẻ Bộ não.
+  Telegram mỗi tuần một lần nếu bật `ZIQ_BRAIN_WEEKLY_INSIGHT_TELEGRAM=true` (cùng `ZIQ_MARKET_INTEL_TELEGRAM_NOTIFY`).
+- Kết quả phòng thí nghiệm được đọc từ `.runtime/market-intel/hypothesis-lab.json` (đổi bằng `ZIQ_BRAIN_HYPOTHESIS_LAB_RESULT`).
+
+Bản nhận định trên dữ liệu thật hôm nay (17/12/2026, chưa có nhật ký lệnh thật): "Chưa có lý do đổi chiến lược". TREND và SIDEWAY đều
+có backtest chưa có lợi thế (R TB −0,049 và −0,070), nên đề xuất giữ lot nhỏ nhất; 3/3 giả thuyết không đạt.
+
+## Bật thử trên DEMO (thứ tự khuyến nghị)
+
+1. Merge P1–P6, triển khai bằng script Phase 7C có bảo vệ (bot PAUSE, không lệnh XAUUSD).
+2. Đặt cho API: `ZIQ_MARKET_INTEL_JOURNAL_ENABLED=true`, `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED=true`. Chỉ xem thẻ Bộ não vài tuần.
+3. Tạo dataset backtest (`pnpm backtest` rồi `pnpm market-intel:proposal-dataset`) và chạy phòng thí nghiệm để có kỳ vọng so sánh.
+4. Khi đã quen, trên DEMO bật `ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED=true`; kiểm `PHASE7C_RUNTIME_ROOT` của API và hai controller trùng nhau.
+5. Chỉ cân nhắc LIVE sau ≥ 30 lệnh DEMO.
