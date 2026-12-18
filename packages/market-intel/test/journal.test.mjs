@@ -134,7 +134,7 @@ test("SQLite journal: schema, idempotent trade upsert, scenarios, audit log", as
     assert.equal(reopened.countTrades(), 1);
     reopened.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -147,7 +147,7 @@ test("audit log is append-only at the database level", async () => {
     assert.throws(() => j.db.exec("DELETE FROM audit_log"), /append-only/);
     j.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -209,6 +209,6 @@ test("journal v2 file upgrades to v3 without losing recorded scenarios", async (
       j.close();
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
