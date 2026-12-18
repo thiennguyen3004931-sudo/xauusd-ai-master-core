@@ -26,6 +26,7 @@ import {
 } from "./phase7c-stop-monotonicity.mjs";
 import { fastMoveProfitLockCandidate } from "./phase7c-fast-move-profit-lock.mjs";
 import { checkDailyPnlStopViaControlApi } from "./phase7c-daily-pnl-stop.mjs";
+import { checkBrainRiskGuard } from "./phase7c-brain-risk-guard.mjs";
 import {
   breakEvenSnapshot,
   entryBreakEvenSnapshot,
@@ -925,6 +926,14 @@ async function submitTrendEntry(
   });
   if (dailyPnlStop.blocked) {
     journal("ENTRY_DAILY_PNL_STOP_BLOCK", { signalId: signal.id, side: signal.side, entryState, dailyPnlStop });
+    return "REJECTED";
+  }
+
+  // Brain risk guard (owner-enabled, default OFF): may only pause new TREND entries.
+  // Never changes lot/SL/TP and never touches open positions.
+  const brainRiskGuard = checkBrainRiskGuard({ strategyId: "TREND" });
+  if (brainRiskGuard.blocked) {
+    journal("ENTRY_BRAIN_RISK_GUARD_BLOCK", { signalId: signal.id, side: signal.side, entryState, brainRiskGuard });
     return "REJECTED";
   }
 

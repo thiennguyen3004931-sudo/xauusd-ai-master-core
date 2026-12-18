@@ -1,0 +1,13 @@
+{
+  "schema": "brain-hypotheses-v1",
+  "window": "2026-12",
+  "note": "Đăng ký trước khi chạy hypothesis-lab. Cả 3 giả thuyết được gợi ý từ bảng phân nhóm của chính dataset 2023–2026, nên giai đoạn 'chưa dùng' không hoàn toàn sạch.",
+  "hypotheses": [
+    { "id": "NO_TRANSITION", "title": "Không vào lệnh khi thư viện mẫu báo Chuyển tiếp", "rationale": "Nhóm Chuyển tiếp: 787 lệnh, PF 0,79, chiếm gần hết khoản lỗ.", "source": "BRAIN", "registeredAt": 1797511200000,
+      "rules": [{ "field": "libraryState", "op": "notIn", "values": ["TRANSITION", "UNKNOWN"] }] },
+    { "id": "TREND_ONLY", "title": "Chỉ chạy TREND, tắt SIDEWAY", "rationale": "SIDEWAY ngoài mẫu PF 0,45 theo đánh giá 25/11.", "source": "BRAIN", "registeredAt": 1797511200000,
+      "rules": [{ "field": "strategy", "op": "in", "values": ["TREND"] }] },
+    { "id": "WITH_TREND_OR_SIDEWAY", "title": "Bỏ lệnh ngược xu hướng và lệnh lúc Chuyển tiếp", "rationale": "Ngược xu hướng PF 0,65; Chuyển tiếp PF 0,79.", "source": "BRAIN", "registeredAt": 1797511200000,
+      "rules": [{ "field": "alignment", "op": "notIn", "values": ["AGAINST_TREND", "TRANSITION", "UNKNOWN"] }] }
+  ]
+}

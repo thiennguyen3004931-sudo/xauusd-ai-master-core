@@ -6,6 +6,7 @@ import type { MarketIntelFrame, MarketIntelLevel, MarketIntelManagementPlan, Mar
 import { ErrorState, LoadingState } from "../ui/PageState";
 import { MarketIntelJournalCard } from "./MarketIntelJournalCard";
 import { MarketIntelProposalsCard } from "./MarketIntelProposalsCard";
+import { MarketIntelBrainCard } from "./MarketIntelBrainCard";
 import { LiveOutcomeBanner, LivePriceBar, LiveStatusChip, PreviousScenariosCard } from "./MarketIntelLive";
 import { MarketIntelScenarioLogCard } from "./MarketIntelScenarioLogCard";
 
@@ -416,13 +417,14 @@ export function MarketIntelPage() {
     return (
       <Stack spacing={2}>
         <ErrorState message={query.error instanceof Error ? query.error.message : "Không tải được phân tích."} />
+        <MarketIntelBrainCard />
         <MarketIntelJournalCard />
         <MarketIntelProposalsCard />
       </Stack>
     );
   }
   const snapshot = query.data;
-  if (!snapshot) return <Stack spacing={2}><MarketIntelJournalCard /><MarketIntelProposalsCard /></Stack>;
+  if (!snapshot) return <Stack spacing={2}><MarketIntelBrainCard /><MarketIntelJournalCard /><MarketIntelProposalsCard /></Stack>;
   const on = snapshot.enabled.regimeLibrary || snapshot.enabled.mtf;
   return (
     <Stack spacing={2}>
@@ -453,6 +455,7 @@ export function MarketIntelPage() {
       <PreviousScenariosCard live={live.data} />
       <ChartsSection snapshot={snapshot} />
       <MarketIntelScenarioLogCard />
+      <MarketIntelBrainCard />
       <MarketIntelJournalCard />
       <MarketIntelProposalsCard />
     </Stack>
