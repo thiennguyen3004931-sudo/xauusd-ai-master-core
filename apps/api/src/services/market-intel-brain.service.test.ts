@@ -93,5 +93,5 @@ test("weekly insight is off by default and, on, says no strategy change when eve
     if (!r.enabled) return;
     assert.ok(r.proposals.some((p) => p.kind === "NO_STRATEGY_CHANGE"));
     assert.match(r.text, /không tăng rủi ro/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
