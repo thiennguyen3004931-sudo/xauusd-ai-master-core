@@ -20,7 +20,7 @@ test("brain health is off by default and touches no file", async () => {
     const r = await getBrainHealth({ env: {}, journalPath: journal, datasetPath: dataset });
     assert.equal(r.enabled, false);
     assert.equal(existsSync(journal), false);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test("brain health scores journal trades against the backtest dataset; actions only reduce risk", async () => {
@@ -45,7 +45,7 @@ test("brain health scores journal trades against the backtest dataset; actions o
     assert.equal(trend.action.action, "REDUCE_RISK");
     assert.equal(r.safety.orderMutation, false);
     assert.ok(r.strategies.every((s) => s.action.applyTo === "NEW_POSITIONS_ONLY"));
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test("auto risk: off by default; on, it only pauses and recommends; resume needs the operator path", async () => {
@@ -78,7 +78,7 @@ test("auto risk: off by default; on, it only pauses and recommends; resume needs
     assert.equal(sent.length, 2, "no repeated messages");
     resumeBrainStrategy({ env, guardFile, strategyId: "SIDEWAY", approvedBy: "operator", now: 9 });
     assert.equal(readBrainRiskGuard(guardFile).state?.strategies?.SIDEWAY?.pauseNewEntries, false);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test("weekly insight is off by default and, on, says no strategy change when every hypothesis failed", async () => {
