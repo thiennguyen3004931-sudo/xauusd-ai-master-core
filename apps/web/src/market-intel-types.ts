@@ -147,3 +147,24 @@ export interface ScenarioStats {
   failures: LoggedScenario[]; baseline: { tp1BeforeSl: number; pfR: number; pfRUnseen: number; source: string }; minSample: number; enoughSample: boolean;
 }
 export interface ScenarioLogView { enabled: boolean; stats: ScenarioStats | null; recent: LoggedScenario[]; open: number }
+
+// Brain P3: strategy health (read-only).
+export type BrainHealthStatus = "INSUFFICIENT" | "HEALTHY" | "WATCH" | "DEGRADED" | "BROKEN";
+export interface BrainStrategyHealth {
+  strategyId: string; label: string; stage: string; runtime: boolean; noEdge: boolean;
+  health: { status: BrainHealthStatus; reasons: string[]; trades: number; maxDrawdownR?: number; recentProfitFactor?: number | null; recentAvgR?: number };
+  expectation: { avgR: number; maxDrawdownR: number; trades: number } | null;
+  action: { action: "NONE" | "REDUCE_RISK" | "PAUSE_NEW_ENTRIES"; lotBefore?: number; lotAfter?: number; stageAfter?: string };
+  stats: JournalStats; byRegime: JournalGroup[]; bySide: JournalGroup[];
+}
+export type MarketIntelBrainHealth =
+  | { enabled: false }
+  | { enabled: true; generatedAt: number; strategies: BrainStrategyHealth[]; sources: { journalTrades: number; journalEnabled: boolean; backtestTrades: number }; note: string };
+export interface MarketIntelBrainRiskGuard {
+  autoEnabled: boolean; exists: boolean; valid: boolean; error: string | null;
+  state: null | {
+    enabled: boolean; updatedAt?: number;
+    strategies?: Record<string, { pauseNewEntries?: boolean; pausedAt?: number; reasons?: string[]; resumedAt?: number }>;
+    recommendations?: Array<{ strategyId: string; lotBefore: number | null; lotAfter: number | null; reasons: string[]; at: number }>;
+  };
+}

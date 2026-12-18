@@ -13,6 +13,11 @@ on:
       - 'apps/api/src/services/market-intel-telegram*.ts'
       - 'apps/api/src/services/market-intel-scenarios.service*.ts'
       - 'apps/api/src/routes/market-intel-proposals.route.ts'
+      - 'apps/api/src/services/market-intel-brain*.ts'
+      - 'apps/api/src/routes/market-intel-brain.route.ts'
+      - 'scripts/phase7c-brain-risk-guard*'
+      - 'scripts/run-phase7b-demo-controller.ts'
+      - 'scripts/run-phase7c-sideway-controller.mjs'
       - 'apps/api/src/index.ts'
       - 'apps/api/src/app.ts'
       - 'apps/api/src/routes/market-intel.route.ts'
@@ -45,6 +50,8 @@ jobs:
         run: node --test packages/market-intel/test/*.test.mjs
       - name: Report script tests (synthetic CSV, no production classifier)
         run: node --test scripts/market-intel/*.test.mjs
+      - name: Brain risk guard (pause-only, controller wiring contract)
+        run: node --test scripts/phase7c-brain-risk-guard.test.mjs scripts/phase7c-management-constants-inventory.test.mjs
 
   api-snapshot:
     name: Market intel API snapshot, journal and proposals (flags, synthetic data)
@@ -66,4 +73,4 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @xauusd/api...
       - name: Market intel service tests
         working-directory: apps/api
-        run: node --import tsx --test src/services/market-intel.service.test.ts src/services/market-intel-journal.service.test.ts src/services/market-intel-proposals.service.test.ts src/services/market-intel-telegram.test.ts src/services/market-intel-scenarios.service.test.ts
+        run: node --import tsx --test src/services/market-intel.service.test.ts src/services/market-intel-journal.service.test.ts src/services/market-intel-proposals.service.test.ts src/services/market-intel-telegram.test.ts src/services/market-intel-scenarios.service.test.ts src/services/market-intel-brain.service.test.ts
