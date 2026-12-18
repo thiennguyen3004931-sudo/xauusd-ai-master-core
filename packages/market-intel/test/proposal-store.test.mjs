@@ -19,7 +19,7 @@ async function withJournal(fn) {
   try {
     const j = await openJournal(join(dir, "j.sqlite"), { now });
     try { await fn(j, dir); } finally { j.close(); }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 test("schema v2 creates a deployed baseline config version equal to today's behavior", async () => {
@@ -155,5 +155,5 @@ test("a v1 journal file upgrades to v2 in place and keeps its trades", async () 
     assert.equal(j.countTrades(), 1);
     assert.equal(j.latestConfig().version, 1);
     j.close();
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
