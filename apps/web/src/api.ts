@@ -325,6 +325,10 @@ export async function getMarketIntelScenarioLog(days?: number): Promise<import("
   return read(await fetch(`${API_BASE}/api/v1/market-intel/scenario-log${days ? `?days=${days}` : ""}`, { cache: "no-store" }));
 }
 
+export async function getMarketIntelBrainHealth(): Promise<import("./market-intel-types").MarketIntelBrainHealth> {
+  return read(await fetch(`${API_BASE}/api/v1/market-intel/brain/health`, { cache: "no-store" }));
+}
+
 export async function getMarketIntelJournal(): Promise<import("./market-intel-types").MarketIntelJournalSummary> {
   return read(await fetch(`${API_BASE}/api/v1/market-intel/journal`, { cache: "no-store" }));
 }
