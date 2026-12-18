@@ -78,5 +78,5 @@ test("auto risk: off by default; on, it only pauses and recommends; resume needs
     assert.equal(sent.length, 2, "no repeated messages");
     resumeBrainStrategy({ env, guardFile, strategyId: "SIDEWAY", approvedBy: "operator", now: 9 });
     assert.equal(readBrainRiskGuard(guardFile).state?.strategies?.SIDEWAY?.pauseNewEntries, false);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
