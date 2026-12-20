@@ -164,3 +164,36 @@ export function trackScenario(
 export function scenarioContext(s: Partial<Scenario>, result?: Partial<ScenarioResult> | null): ScenarioContext;
 export function sameScenarioLevels(a: Pick<Scenario, "role" | "direction" | "entry" | "stopLoss" | "takeProfit1">, b: Pick<Scenario, "role" | "direction" | "entry" | "stopLoss" | "takeProfit1">, tolerance?: number): boolean;
 export function scenarioStats(rows: Partial<LoggedScenario>[], opts?: { failureLimit?: number }): ScenarioStats;
+
+// Brain P1 — strategy registry (advisory only).
+export type LifecycleStage = "RESEARCH" | "SHADOW" | "DEMO" | "LIVE_SMALL" | "LIVE" | "RETIRED";
+export type HealthStatus = "INSUFFICIENT" | "HEALTHY" | "WATCH" | "DEGRADED" | "BROKEN";
+export interface StrategyDeclaration {
+  id: string; label: string; family: "TREND" | "SIDEWAY"; regimes: readonly string[]; stage: LifecycleStage; runtime: boolean;
+  sizing: "FIXED_LOT" | "RISK_PCT"; lot: number; riskPct: number | null; note: string; evidence: readonly string[];
+}
+export interface OutOfSampleEvidence { oosTrades: number; oosProfitFactor: number; oosExpectancy: number; oosAvgR: number; positiveFolds: number; folds?: number }
+export interface GateResult { ok: boolean; direction?: "UP" | "DOWN"; reasons: string[] }
+export interface HealthResult {
+  status: HealthStatus; reasons: string[]; trades: number; expectation: { avgR: number; maxDrawdownR: number } | null | undefined;
+  maxDrawdownR?: number; cusumR?: number; maxCusumR?: number; recentProfitFactor?: number | null; recentAvgR?: number;
+}
+export interface AutoRiskAction {
+  action: "NONE" | "REDUCE_RISK" | "PAUSE_NEW_ENTRIES"; strategyId: string | null; applyTo: "NEW_POSITIONS_ONLY";
+  stageAfter?: LifecycleStage; lotBefore?: number; lotAfter?: number; riskPctAfter?: number | null; reasons?: string[];
+}
+export const STRATEGY_REGISTRY_VERSION: string;
+export const STRATEGY_REGISTRY_FLAG: "ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED";
+export function isStrategyRegistryEnabled(env?: Record<string, string | undefined>): boolean;
+export const LIFECYCLE: readonly LifecycleStage[];
+export const RISK_BEARING_STAGES: readonly LifecycleStage[];
+export const MIN_DEMO_TRADES: number;
+export const LOT_STEP: number;
+export const STRATEGIES: readonly StrategyDeclaration[];
+export function strategyById(id: string): StrategyDeclaration | null;
+export function evidencePasses(e: OutOfSampleEvidence | null | undefined): { ok: boolean; reasons: string[] };
+export function canTransition(from: LifecycleStage, to: LifecycleStage, opts?: { evidence?: OutOfSampleEvidence | null; approvedBy?: string | null; demoTrades?: number }): GateResult;
+export const HEALTH_RULE: { minTrades: number; recentWindow: number; degradedProfitFactor: number; watchMarginR: number; cusumSlackR: number; cusumLimitR: number };
+export function classifyHealth(trades: { openedAt: number; r: number }[], expectation: { avgR: number; maxDrawdownR: number } | null | undefined, rule?: typeof HEALTH_RULE): HealthResult;
+export function reducedLot(lot: number, multiplier: number): number;
+export function autoRiskAction(strategy: StrategyDeclaration | null, health: Pick<HealthResult, "status"> & Partial<HealthResult>): AutoRiskAction;
