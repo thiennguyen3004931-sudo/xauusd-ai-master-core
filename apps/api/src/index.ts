@@ -10,6 +10,7 @@ import { startMarketIntelProposalScheduler } from "./services/market-intel-propo
 import { startMarketIntelScenarioAlerts } from "./services/market-intel-telegram";
 import { startMarketIntelScenarioTracker } from "./services/market-intel-scenarios.service";
 import { getMarketIntelSnapshot } from "./services/market-intel.service";
+import { startBrainAutoRiskScheduler } from "./services/market-intel-brain.service";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -35,6 +36,8 @@ startAutoExecutionSoak();
 startMarketIntelProposalScheduler();
 startMarketIntelScenarioAlerts(() => getMarketIntelSnapshot("XAUUSD"));
 startMarketIntelScenarioTracker();
+// Brain auto risk reduction (default OFF): may only pause new entries via the guard file.
+startBrainAutoRiskScheduler();
 
 void warmPhase7CCanonicalDealLedgerOnStartup()
   .then((result) => {

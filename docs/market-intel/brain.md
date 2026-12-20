@@ -88,3 +88,18 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 - Script: `node scripts/market-intel/hypothesis-lab.mjs --dataset <proposal-dataset.json> --registry docs/market-intel/hypotheses/2026-12.json --md <báo cáo.md>`.
 - Kỳ 2026-12: 3 giả thuyết, **cả 3 KHÔNG ĐẠT** (xem `docs/research/brain-hypothesis-lab-2026-12-report.md`). Gần nhất là
   "bỏ lệnh ngược xu hướng và lúc Chuyển tiếp": PF chưa dùng 0,84 → 1,17, p = 0,0025, nhưng chưa qua ngưỡng 1,30 và bỏ 5 lệnh lời nhất còn PF 0,95.
+
+## P5 — tự giảm rủi ro nối vào bot (mặc định tắt)
+
+- File khoá: `phase7c-brain-risk-guard.json` (đường dẫn: `PHASE7C_BRAIN_RISK_GUARD_FILE` > `PHASE7C_RUNTIME_ROOT` > `.runtime/`).
+  Module: `scripts/phase7c-brain-risk-guard.mjs`.
+- **Bot chỉ thi hành một việc: tạm dừng lệnh MỚI của TREND hoặc SIDEWAY.** TREND và SIDEWAY hỏi khoá ngay sau
+  cổng lỗ ngày, trước khi gửi lệnh (`ENTRY_BRAIN_RISK_GUARD_BLOCK`). Lệnh đang mở giữ nguyên SL/BE/1/3/FastMove/trailing.
+- **Giảm lot không tự thi hành.** Quản lý TREND (chốt 1/3, FastMove) tính theo lot cố định; đổi lot từng lệnh cần một PR riêng
+  có test quản lý lệnh. Vì vậy "Suy yếu" chỉ tạo đề xuất giảm lot (web + Telegram), anh tự đổi trong cài đặt lot nếu đồng ý.
+- API (cờ `ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED` + cờ registry, mặc định tắt) chấm sức khoẻ mỗi giờ. Chiến lược "Hỏng"
+  → ghi tạm dừng vào file + Telegram. Báo cáo khoẻ lại sau đó **không** tự bật lại.
+- Bật lại: nút "Bật lại" trên thẻ Bộ não (`POST /api/v1/market-intel/brain/risk-guard/resume`, chỉ từ máy bot hoặc có token vận hành).
+- Không có file, hoặc `enabled: false` → bot chạy đúng baseline. Có file mà hỏng → chặn lệnh mới (an toàn trước).
+- Chưa dùng trên máy thật. Bật trên DEMO trước, cùng lúc kiểm `PHASE7C_RUNTIME_ROOT` của API và controller trỏ cùng một thư mục;
+  nếu lệch, khoá sẽ không có hiệu lực (bot chạy như baseline).

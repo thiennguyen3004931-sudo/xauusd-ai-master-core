@@ -47,3 +47,36 @@ test("brain health scores journal trades against the backtest dataset; actions o
     assert.ok(r.strategies.every((s) => s.action.applyTo === "NEW_POSITIONS_ONLY"));
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test("auto risk: off by default; on, it only pauses and recommends; resume needs the operator path", async () => {
+  const { runBrainAutoRisk, resumeBrainStrategy, isBrainAutoRiskEnabled } = await import("./market-intel-brain.service");
+  const { readBrainRiskGuard, checkBrainRiskGuard } = await import("../../../../scripts/phase7c-brain-risk-guard.mjs");
+  const { dir } = tmp();
+  const guardFile = path.join(dir, "guard.json");
+  try {
+    assert.equal(isBrainAutoRiskEnabled({}), false);
+    assert.equal((await runBrainAutoRisk({ env: {}, guardFile })).enabled, false);
+    assert.equal(existsSync(guardFile), false);
+    const env = { ...ON, ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED: "true" };
+    const sent: string[] = [];
+    const mk = (status: string, action: string) => ({
+      enabled: true as const, generatedAt: 0, version: "x", applyTo: "NEW_POSITIONS_ONLY" as const, rule: {} as never, note: "", safety: {} as never,
+      sources: { journalTrades: 0, journalEnabled: true, backtestTrades: 0 },
+      strategies: [
+        { strategyId: "SIDEWAY", runtime: true, action: { action, strategyId: "SIDEWAY", applyTo: "NEW_POSITIONS_ONLY" }, health: { status, reasons: ["sụt vượt backtest"] } },
+        { strategyId: "TREND", runtime: true, action: { action: "REDUCE_RISK", strategyId: "TREND", applyTo: "NEW_POSITIONS_ONLY", lotBefore: 0.12, lotAfter: 0.06 }, health: { status: "DEGRADED", reasons: ["PF thấp"] } },
+      ],
+    }) as never;
+    const r = await runBrainAutoRisk({ env, guardFile, notify: async (t) => { sent.push(t); }, health: mk("BROKEN", "PAUSE_NEW_ENTRIES"), now: 7 });
+    assert.equal(r.enabled && r.written, true);
+    assert.equal(checkBrainRiskGuard({ strategyId: "SIDEWAY", filePath: guardFile }).blocked, true);
+    assert.equal(checkBrainRiskGuard({ strategyId: "TREND", filePath: guardFile }).blocked, false, "reduce = recommendation only");
+    assert.equal(sent.length, 2);
+    // A healthy report later does not lift the pause.
+    await runBrainAutoRisk({ env, guardFile, notify: async (t) => { sent.push(t); }, health: mk("HEALTHY", "NONE"), now: 8 });
+    assert.equal(checkBrainRiskGuard({ strategyId: "SIDEWAY", filePath: guardFile }).blocked, true);
+    assert.equal(sent.length, 2, "no repeated messages");
+    resumeBrainStrategy({ env, guardFile, strategyId: "SIDEWAY", approvedBy: "operator", now: 9 });
+    assert.equal(readBrainRiskGuard(guardFile).state?.strategies?.SIDEWAY?.pauseNewEntries, false);
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});

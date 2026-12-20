@@ -160,3 +160,11 @@ export interface BrainStrategyHealth {
 export type MarketIntelBrainHealth =
   | { enabled: false }
   | { enabled: true; generatedAt: number; strategies: BrainStrategyHealth[]; sources: { journalTrades: number; journalEnabled: boolean; backtestTrades: number }; note: string };
+export interface MarketIntelBrainRiskGuard {
+  autoEnabled: boolean; exists: boolean; valid: boolean; error: string | null;
+  state: null | {
+    enabled: boolean; updatedAt?: number;
+    strategies?: Record<string, { pauseNewEntries?: boolean; pausedAt?: number; reasons?: string[]; resumedAt?: number }>;
+    recommendations?: Array<{ strategyId: string; lotBefore: number | null; lotAfter: number | null; reasons: string[]; at: number }>;
+  };
+}
