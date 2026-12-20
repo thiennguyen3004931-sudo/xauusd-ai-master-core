@@ -127,7 +127,13 @@ có backtest chưa có lợi thế (R TB −0,049 và −0,070), nên đề xu�
 - Luật v1: mỗi nửa (trước và sau mốc tách) cần ≥ 30 lệnh; nếu PF **cả hai nửa** đều dưới 0,9 thì đề xuất tạm dừng chiến lược trong
   regime đó. Ô thiếu mẫu ghi "chưa đủ mẫu". Bộ phân bổ **không bao giờ** đề xuất tăng rủi ro hay mở thêm chiến lược.
 - Kết quả hiện trong bản nhận định (P6): mục "Phân bổ theo regime" và đề xuất loại `PAUSE_IN_REGIME`. API trả thêm trường `allocation`.
-- Chưa nối vào bot: controller hiện chưa tính regime H1/H4 lúc vào lệnh, nên đề xuất này chỉ để chủ dự án cân nhắc và thử trên DEMO.
+- Nối vào bot (chủ dự án đồng ý 20/12/2026): `scripts/phase7c-brain-regime-pause.mjs`. Bật bằng biến môi trường
+  `PHASE7C_BRAIN_REGIME_PAUSE_ENABLED=true`, thêm một dòng vào file env tài khoản DEMO mà controller TREND nạp (mặc định
+  `packages/mt5-broker/bridge/.env.phase7b-demo`), rồi khởi động lại controller TREND bằng script Phase 7C có bảo vệ. Mặc định tắt: không gọi thêm API nào, bot chạy đúng baseline.
+  Khi bật, ngay sau khoá rủi ro, controller đọc 400 nến H4 và H1 đã đóng, phân loại regime bằng thư viện; nếu là TRANSITION thì chặn lệnh
+  TREND mới (`ENTRY_BRAIN_REGIME_PAUSE_BLOCK`). Không đọc được nến hoặc thiếu lịch sử thì cũng chặn (an toàn trước).
+  Chỉ chặn lệnh mới; không đổi lot, SL, TP, BE, trailing, BOT_MODE, LIVE ARM, không đụng lệnh đang mở; SIDEWAY và SEMI không bị ảnh hưởng.
+  Bật trên DEMO trước, chạy ≥ 30 lệnh rồi mới cân nhắc LIVE.
 - Lưu ý trung thực: luật v1 được chốt sau khi đã xem số liệu từng ô trên dataset 2023–2026, nên dataset này không phải kiểm chứng mù.
   Báo cáo: `docs/research/brain-regime-allocator-2026-12-report.md`.
 
