@@ -18,7 +18,7 @@ rồi **đề xuất** kèm lý do. Quyết định của chủ dự án (17/12/
 | M3 | Danh mục chiến lược + vòng đời | **P1** — `strategy-registry.mjs` |
 | M4 | Chấm sức khoẻ, phát hiện suy yếu | **P1** (luật), P3 (nối dữ liệu) |
 | M5 | Phòng thí nghiệm giả thuyết | P4 |
-| M6 | Bộ phân bổ theo regime | P5 |
+| M6 | Bộ phân bổ theo regime (chỉ giảm rủi ro) | P7 — `regime-allocator.mjs` |
 | M7 | Lớp lý luận viết nhận định | P6 |
 
 ## P1 — danh mục chiến lược (`packages/market-intel/src/strategy-registry.mjs`)
@@ -96,7 +96,7 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 - **Bot chỉ thi hành một việc: tạm dừng lệnh MỚI của TREND hoặc SIDEWAY.** TREND và SIDEWAY hỏi khoá ngay sau
   cổng lỗ ngày, trước khi gửi lệnh (`ENTRY_BRAIN_RISK_GUARD_BLOCK`). Lệnh đang mở giữ nguyên SL/BE/1/3/FastMove/trailing.
 - **Giảm lot không tự thi hành.** Quản lý TREND (chốt 1/3, FastMove) tính theo lot cố định; đổi lot từng lệnh cần một PR riêng
-  có test quản lý lệnh. Vì vậy "Suy yếu" chỉ tạo đề xuất giảm lot (web + Telegram), anh tự đổi trong cài đặt lot nếu đồng ý.
+  có test quản lý lệnh. Vì vậy "Suy yếu" chỉ tạo đề xuất giảm lot (web + Telegram), chủ dự án tự đổi trong cài đặt lot nếu đồng ý.
 - API (cờ `ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED` + cờ registry, mặc định tắt) chấm sức khoẻ mỗi giờ. Chiến lược "Hỏng"
   → ghi tạm dừng vào file + Telegram. Báo cáo khoẻ lại sau đó **không** tự bật lại.
 - Bật lại: nút "Bật lại" trên thẻ Bộ não (`POST /api/v1/market-intel/brain/risk-guard/resume`, chỉ từ máy bot hoặc có token vận hành).
@@ -109,10 +109,10 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 - Thư viện: `packages/market-intel/src/brain-insight.mjs` (`weeklyInsight`). Ghép kết quả sức khoẻ (P3) và phòng thí nghiệm (P4)
   thành bản nhận định tiếng Việt: tiêu đề, sức khoẻ từng chiến lược, giả thuyết đã kiểm, đề xuất.
 - **Không dùng LLM ở bản này.** Mọi câu được dựng từ con số đã tính, có test chặn số lạ, nên không thể bịa số. Không gửi dữ liệu
-  tài khoản ra dịch vụ bên ngoài và không cần API key. Nếu sau này muốn diễn đạt tự nhiên hơn bằng LLM, cần anh quyết:
+  tài khoản ra dịch vụ bên ngoài và không cần API key. Nếu sau này muốn diễn đạt tự nhiên hơn bằng LLM, cần chủ dự án quyết:
   API key đặt trên máy bot, chi phí theo lượt, và dữ liệu giao dịch sẽ gửi tới nhà cung cấp.
-- Đề xuất chỉ có các loại: tạm dừng, giảm lot (anh tự đổi), giữ lot nhỏ khi backtest chưa có lợi thế, đưa giả thuyết ĐẠT vào chạy bóng
-  (cần anh duyệt), hoặc "không đổi chiến lược". Không có loại đề xuất tăng rủi ro.
+- Đề xuất chỉ có các loại: tạm dừng, giảm lot (chủ dự án tự đổi), giữ lot nhỏ khi backtest chưa có lợi thế, đưa giả thuyết ĐẠT vào chạy bóng
+  (cần chủ dự án duyệt), hoặc "không đổi chiến lược". Không có loại đề xuất tăng rủi ro.
 - API: `GET /api/v1/market-intel/brain/insight`. Web: khung "Nhận định của bộ não" trên thẻ Bộ não.
   Telegram mỗi tuần một lần nếu bật `ZIQ_BRAIN_WEEKLY_INSIGHT_TELEGRAM=true` (cùng `ZIQ_MARKET_INTEL_TELEGRAM_NOTIFY`).
 - Kết quả phòng thí nghiệm được đọc từ `.runtime/market-intel/hypothesis-lab.json` (đổi bằng `ZIQ_BRAIN_HYPOTHESIS_LAB_RESULT`).
@@ -120,9 +120,20 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 Bản nhận định trên dữ liệu thật hôm nay (17/12/2026, chưa có nhật ký lệnh thật): "Chưa có lý do đổi chiến lược". TREND và SIDEWAY đều
 có backtest chưa có lợi thế (R TB −0,049 và −0,070), nên đề xuất giữ lot nhỏ nhất; 3/3 giả thuyết không đạt.
 
+## P7 — bộ phân bổ theo regime (M6, chỉ đề xuất giảm rủi ro)
+
+- Thư viện: `packages/market-intel/src/regime-allocator.mjs` (`regimeAllocation`). Chia backtest theo chiến lược × regime H1/H4
+  (`libraryState`) và theo mốc tách của dataset, rồi chấm từng ô.
+- Luật v1: mỗi nửa (trước và sau mốc tách) cần ≥ 30 lệnh; nếu PF **cả hai nửa** đều dưới 0,9 thì đề xuất tạm dừng chiến lược trong
+  regime đó. Ô thiếu mẫu ghi "chưa đủ mẫu". Bộ phân bổ **không bao giờ** đề xuất tăng rủi ro hay mở thêm chiến lược.
+- Kết quả hiện trong bản nhận định (P6): mục "Phân bổ theo regime" và đề xuất loại `PAUSE_IN_REGIME`. API trả thêm trường `allocation`.
+- Chưa nối vào bot: controller hiện chưa tính regime H1/H4 lúc vào lệnh, nên đề xuất này chỉ để chủ dự án cân nhắc và thử trên DEMO.
+- Lưu ý trung thực: luật v1 được chốt sau khi đã xem số liệu từng ô trên dataset 2023–2026, nên dataset này không phải kiểm chứng mù.
+  Báo cáo: `docs/research/brain-regime-allocator-2026-12-report.md`.
+
 ## Bật thử trên DEMO (thứ tự khuyến nghị)
 
-1. Merge P1–P6, triển khai bằng script Phase 7C có bảo vệ (bot PAUSE, không lệnh XAUUSD).
+1. Merge P1–P7, triển khai bằng script Phase 7C có bảo vệ (bot PAUSE, không lệnh XAUUSD).
 2. Bật hai cờ `ZIQ_MARKET_INTEL_JOURNAL_ENABLED` và `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (giá trị true) cho dịch vụ API. Chỉ xem thẻ Bộ não vài tuần.
 3. Tạo dataset backtest (`pnpm backtest` rồi `pnpm market-intel:proposal-dataset`) và chạy phòng thí nghiệm để có kỳ vọng so sánh.
 4. Khi đã quen, trên DEMO bật `ZIQ_BRAIN_AUTO_RISK_REDUCE_ENABLED=true`; kiểm `PHASE7C_RUNTIME_ROOT` của API và hai controller trùng nhau.
