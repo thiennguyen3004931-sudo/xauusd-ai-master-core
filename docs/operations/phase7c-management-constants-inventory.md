@@ -19,16 +19,16 @@ Phân loại: **RUNTIME** = quyết định lệnh thật; **RUNTIME_DISPLAY_ONL
 
 | ID | File:dòng | Giá trị | Phạm vi | Ý nghĩa |
 |---|---|---|---|---|
-| TR-MIN-SL | `scripts/run-phase7b-demo-controller.ts:286` | 6 | RUNTIME | SL ban đầu tối thiểu (giá) |
-| TR-MAX-SL | `scripts/run-phase7b-demo-controller.ts:287` | 10 | RUNTIME | SL tối đa; >10 thì chờ hồi (TOO_WIDE_WAIT) |
-| TR-PULLBACK-WAIT | `scripts/run-phase7b-demo-controller.ts:290` | 15 phút | RUNTIME | Thời gian chờ hồi khi SL >10 |
-| TR-FM-ACT | `scripts/run-phase7b-demo-controller.ts:288` | +10 | RUNTIME | FastMove kích hoạt |
-| TR-FM-GIVEBACK | `scripts/run-phase7b-demo-controller.ts:289` | 10 | RUNTIME | FastMove trả lại từ đỉnh |
-| TR-BE-TRIGGER | `scripts/run-phase7b-demo-controller.ts:1960` | +6 mặc định (snapshot lúc vào lệnh) | RUNTIME | BE trigger, đọc từ `managed.breakEven` (T2) |
-| TR-BE-OFFSET | `scripts/run-phase7b-demo-controller.ts:1966` | 0 mặc định (snapshot) | RUNTIME | BE = entry ± offset, chỉ siết SL, tôn trọng stop/freeze level (T2) |
-| TR-PARTIAL | `scripts/run-phase7b-demo-controller.ts:2145` | +10 (literal) | RUNTIME | Chốt 1/3 |
-| TR-FIXED-TP-ON | `scripts/run-phase7b-demo-controller.ts:269` | false | RUNTIME | TP cố định mặc định tắt (env) |
-| TR-FIXED-TP-DIST | `scripts/run-phase7b-demo-controller.ts:270` | 0 | RUNTIME | Khoảng TP cố định (env) |
+| TR-MIN-SL | `scripts/run-phase7b-demo-controller.ts:287` | 6 | RUNTIME | SL ban đầu tối thiểu (giá) |
+| TR-MAX-SL | `scripts/run-phase7b-demo-controller.ts:288` | 10 | RUNTIME | SL tối đa; >10 thì chờ hồi (TOO_WIDE_WAIT) |
+| TR-PULLBACK-WAIT | `scripts/run-phase7b-demo-controller.ts:291` | 15 phút | RUNTIME | Thời gian chờ hồi khi SL >10 |
+| TR-FM-ACT | `scripts/run-phase7b-demo-controller.ts:289` | +10 | RUNTIME | FastMove kích hoạt |
+| TR-FM-GIVEBACK | `scripts/run-phase7b-demo-controller.ts:290` | 10 | RUNTIME | FastMove trả lại từ đỉnh |
+| TR-BE-TRIGGER | `scripts/run-phase7b-demo-controller.ts:1973` | +6 mặc định (snapshot lúc vào lệnh) | RUNTIME | BE trigger, đọc từ `managed.breakEven` (T2) |
+| TR-BE-OFFSET | `scripts/run-phase7b-demo-controller.ts:1979` | 0 mặc định (snapshot) | RUNTIME | BE = entry ± offset, chỉ siết SL, tôn trọng stop/freeze level (T2) |
+| TR-PARTIAL | `scripts/run-phase7b-demo-controller.ts:2158` | +10 (literal) | RUNTIME | Chốt 1/3 |
+| TR-FIXED-TP-ON | `scripts/run-phase7b-demo-controller.ts:270` | false | RUNTIME | TP cố định mặc định tắt (env) |
+| TR-FIXED-TP-DIST | `scripts/run-phase7b-demo-controller.ts:271` | 0 | RUNTIME | Khoảng TP cố định (env) |
 | SHARED-STRUCT-BUFFER | `scripts/phase7c-stop-monotonicity.mjs:3` | 1 | RUNTIME | Đệm cấu trúc dùng chung TREND/SIDEWAY/M15 swing trail |
 | SW-MIN-SL | `scripts/phase7c-sideway-logic.mjs:3` | 6 | RUNTIME | SL tối thiểu |
 | SW-MAX-SL | `scripts/phase7c-sideway-logic.mjs:4` | 10 | RUNTIME | SL tối đa; >10 bỏ lệnh (WAIT_PULLBACK_STOP_GT_10) |
