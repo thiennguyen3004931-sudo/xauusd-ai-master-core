@@ -18,6 +18,7 @@ import {
   type BrainAutoAction,
 } from "../../../../scripts/phase7c-brain-risk-guard.mjs";
 import { notifyTelegram } from "./market-intel-telegram";
+import { weeklyInsightText } from "./market-intel-brain-llm.service";
 
 type Env = Record<string, string | undefined>;
 const SAFETY = { readOnly: true, advisoryOnly: true, orderMutation: false, runtimeMutation: false, botConfigMutation: false } as const;
@@ -161,7 +162,15 @@ export function startBrainWeeklyInsight(env: Env = process.env, notify = (t: str
     const week = Math.floor(Date.now() / (7 * 86_400_000));
     if (week === lastSentWeek) return;
     lastSentWeek = week;
-    void getBrainInsight({ env }).then((r) => (r.enabled ? notify(r.text) : undefined)).catch((error) => {
+    void getBrainInsight({ env }).then(async (r) => {
+      if (!r.enabled) return undefined;
+      // Optional LLM rewrite (default OFF, cheapest model, once a week); falls back to the deterministic text.
+      const out = await weeklyInsightText(r.text, { env });
+      console.log(out.llm.ok
+        ? `BRAIN_INSIGHT_LLM=OK|MODEL=${out.llm.model}|IN=${out.llm.usage.input_tokens ?? "?"}|OUT=${out.llm.usage.output_tokens ?? "?"}`
+        : `BRAIN_INSIGHT_LLM=SKIPPED|${out.llm.reason}`);
+      return notify(out.text);
+    }).catch((error) => {
       console.warn(`BRAIN_INSIGHT=ERROR|${error instanceof Error ? error.message : String(error)}`);
     });
   };

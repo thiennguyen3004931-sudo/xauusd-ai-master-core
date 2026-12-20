@@ -108,9 +108,15 @@ Cờ: `ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED` (mặc định tắt). Chưa 
 
 - Thư viện: `packages/market-intel/src/brain-insight.mjs` (`weeklyInsight`). Ghép kết quả sức khoẻ (P3) và phòng thí nghiệm (P4)
   thành bản nhận định tiếng Việt: tiêu đề, sức khoẻ từng chiến lược, giả thuyết đã kiểm, đề xuất.
-- **Không dùng LLM ở bản này.** Mọi câu được dựng từ con số đã tính, có test chặn số lạ, nên không thể bịa số. Không gửi dữ liệu
-  tài khoản ra dịch vụ bên ngoài và không cần API key. Nếu sau này muốn diễn đạt tự nhiên hơn bằng LLM, cần chủ dự án quyết:
-  API key đặt trên máy bot, chi phí theo lượt, và dữ liệu giao dịch sẽ gửi tới nhà cung cấp.
+- Bản gốc không dùng LLM: mọi câu được dựng từ con số đã tính, có test chặn số lạ, nên không thể bịa số.
+- **Lớp LLM tuỳ chọn (P8, chủ dự án đồng ý 20/12/2026, yêu cầu tốn ít phí nhất):** `apps/api/src/services/market-intel-brain-llm.service.ts`.
+  Chỉ chạy khi có cả `ZIQ_BRAIN_LLM_INSIGHT_ENABLED=true` và `ANTHROPIC_API_KEY` trong env của dịch vụ API (mặc định tắt).
+  Dùng model rẻ nhất hiện tại (Claude Haiku 5.5, đổi được bằng `ZIQ_BRAIN_LLM_MODEL`), tắt thinking, effort thấp, tối đa 900 token
+  trả về, và chỉ gọi **một lần mỗi tuần** cho tin Telegram, không gọi khi mở trang. Ước tính mỗi lần khoảng 1.000 token vào và
+  vài trăm token ra, tức dưới 0,001 USD theo bảng giá hiện tại của Haiku 5.5 (0,10 / 0,50 USD mỗi triệu token).
+  Chỉ gửi đi văn bản nhận định (số lệnh, PF, R, kết luận giả thuyết); không có số tài khoản, số dư, ticket, lệnh hay mật khẩu.
+  Bản viết lại chỉ được dùng nếu mọi con số đều có trong bản gốc và không có câu đề xuất tăng rủi ro; nếu không (hoặc lỗi mạng,
+  hết thời gian, bị từ chối), bot gửi bản gốc. Log `BRAIN_INSIGHT_LLM=OK|...` ghi số token đã dùng.
 - Đề xuất chỉ có các loại: tạm dừng, giảm lot (chủ dự án tự đổi), giữ lot nhỏ khi backtest chưa có lợi thế, đưa giả thuyết ĐẠT vào chạy bóng
   (cần chủ dự án duyệt), hoặc "không đổi chiến lược". Không có loại đề xuất tăng rủi ro.
 - API: `GET /api/v1/market-intel/brain/insight`. Web: khung "Nhận định của bộ não" trên thẻ Bộ não.

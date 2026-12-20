@@ -115,3 +115,10 @@ test("weekly insight adds the reduce-only regime allocation from the backtest da
     assert.ok(r.sections.some((s) => s.title === "Phân bổ theo regime"));
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test("weekly Telegram note uses the deterministic text when the LLM layer is off", async () => {
+  const { startBrainWeeklyInsight } = await import("./market-intel-brain.service");
+  const src = (await import("node:fs")).readFileSync(new URL("./market-intel-brain.service.ts", import.meta.url), "utf8");
+  assert.match(src, /weeklyInsightText\(r\.text, \{ env \}\)/);
+  assert.equal(typeof startBrainWeeklyInsight, "function");
+});

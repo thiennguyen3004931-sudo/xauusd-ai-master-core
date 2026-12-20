@@ -74,4 +74,4 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @xauusd/api...
       - name: Market intel service tests
         working-directory: apps/api
-        run: node --import tsx --test src/services/market-intel.service.test.ts src/services/market-intel-journal.service.test.ts src/services/market-intel-proposals.service.test.ts src/services/market-intel-telegram.test.ts src/services/market-intel-scenarios.service.test.ts src/services/market-intel-brain.service.test.ts
+        run: node --import tsx --test src/services/market-intel.service.test.ts src/services/market-intel-journal.service.test.ts src/services/market-intel-proposals.service.test.ts src/services/market-intel-telegram.test.ts src/services/market-intel-scenarios.service.test.ts src/services/market-intel-brain.service.test.ts src/services/market-intel-brain-llm.service.test.ts
