@@ -95,3 +95,23 @@ test("weekly insight is off by default and, on, says no strategy change when eve
     assert.match(r.text, /không tăng rủi ro/);
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test("weekly insight adds the reduce-only regime allocation from the backtest dataset", async () => {
+  const { getBrainInsight } = await import("./market-intel-brain.service");
+  const { dir, journal, dataset } = tmp();
+  try {
+    const split = 1000 * DAY;
+    const mk = (before: boolean) => Array.from({ length: 40 }, (_, i) => ({
+      id: `${before ? "a" : "b"}${i}`, strategy: "TREND", side: "BUY", openedAt: (before ? 0 : split) + i * DAY,
+      netPnl: i % 10 < 4 ? 10 : -10, r: i % 10 < 4 ? 1 : -1, alignment: "UNKNOWN", libraryState: "TRANSITION",
+    }));
+    writeFileSync(dataset, JSON.stringify({ schema: "market-intel-proposal-dataset-v1", splitAt: split, generatedAt: 0, source: {}, trades: [...mk(true), ...mk(false)] }));
+    const r = await getBrainInsight({ env: { ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED: "true" }, journalPath: journal, datasetPath: dataset, labFile: path.join(dir, "none.json"), now: 0 });
+    assert.equal(r.enabled, true);
+    if (!r.enabled) return;
+    assert.equal(r.allocation?.suggestions.length, 1);
+    assert.ok(r.allocation?.suggestions.every((s) => s.riskDirection === "REDUCE"));
+    assert.ok(r.proposals.some((p) => p.kind === "PAUSE_IN_REGIME"));
+    assert.ok(r.sections.some((s) => s.title === "Phân bổ theo regime"));
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});

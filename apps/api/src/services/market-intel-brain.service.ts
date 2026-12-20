@@ -4,7 +4,7 @@
 // OFF unless ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED = true.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { isJournalEnabled, isStrategyRegistryEnabled, strategyHealthReport, weeklyInsight, HEALTH_RULE } from "@xauusd/market-intel";
+import { isJournalEnabled, isStrategyRegistryEnabled, strategyHealthReport, weeklyInsight, regimeAllocation, HEALTH_RULE } from "@xauusd/market-intel";
 import { openJournal } from "@xauusd/market-intel/journal-store";
 import { journalPath as defaultJournalPath } from "./market-intel-journal.service";
 import { datasetPath as defaultDatasetPath } from "./market-intel-proposals.service";
@@ -22,13 +22,17 @@ import { notifyTelegram } from "./market-intel-telegram";
 type Env = Record<string, string | undefined>;
 const SAFETY = { readOnly: true, advisoryOnly: true, orderMutation: false, runtimeMutation: false, botConfigMutation: false } as const;
 
-function loadBacktestTrades(file: string): unknown[] {
-  if (!existsSync(file)) return [];
-  const d = JSON.parse(readFileSync(file, "utf8")) as { schema?: string; trades?: unknown[] };
+function loadBacktestDataset(file: string): { trades: unknown[]; splitAt: number | null } {
+  if (!existsSync(file)) return { trades: [], splitAt: null };
+  const d = JSON.parse(readFileSync(file, "utf8")) as { schema?: string; trades?: unknown[]; splitAt?: number };
   if (d.schema !== "market-intel-proposal-dataset-v1" || !Array.isArray(d.trades)) {
     throw new Error("Dataset backtest không đúng định dạng market-intel-proposal-dataset-v1.");
   }
-  return d.trades;
+  return { trades: d.trades, splitAt: Number.isFinite(Number(d.splitAt)) ? Number(d.splitAt) : null };
+}
+
+function loadBacktestTrades(file: string): unknown[] {
+  return loadBacktestDataset(file).trades;
 }
 
 export async function getBrainHealth({
@@ -90,7 +94,7 @@ export async function runBrainAutoRisk({
   const previousRecs = new Set((prev.state?.recommendations ?? []).map((r) => `${r.strategyId}:${r.lotAfter}`));
   for (const r of state.recommendations ?? []) {
     if (previousRecs.has(`${r.strategyId}:${r.lotAfter}`)) continue;
-    await notify(`🧠 Bộ não đề xuất giảm lot ${r.strategyId}: ${r.lotBefore} → ${r.lotAfter} cho lệnh mới.\nLý do: ${r.reasons.join(" ")}\nBộ não không tự đổi lot; anh đổi trong cài đặt lot nếu đồng ý.`).catch(() => undefined);
+    await notify(`🧠 Bộ não đề xuất giảm lot ${r.strategyId}: ${r.lotBefore} → ${r.lotAfter} cho lệnh mới.\nLý do: ${r.reasons.join(" ")}\nBộ não không tự đổi lot; chủ dự án đổi trong cài đặt lot nếu đồng ý.`).catch(() => undefined);
   }
   return { enabled: true as const, written: true, changed, recommendations: state.recommendations ?? [] };
 }
@@ -142,7 +146,11 @@ function loadLabResults(file: string): unknown[] {
 export async function getBrainInsight({ env = process.env, labFile = hypothesisLabResultPath(env), now = Date.now(), ...rest }: { env?: Env; labFile?: string; now?: number; journalPath?: string; datasetPath?: string } = {}) {
   const health = await getBrainHealth({ env, now, ...rest });
   if (!health.enabled) return { enabled: false as const };
-  return { enabled: true as const, ...weeklyInsight({ health: health as never, lab: loadLabResults(labFile), now }), safety: SAFETY };
+  const dataset = loadBacktestDataset(rest.datasetPath ?? defaultDatasetPath(env));
+  const allocation = dataset.splitAt !== null && dataset.trades.length
+    ? regimeAllocation({ trades: dataset.trades as never[], splitAt: dataset.splitAt })
+    : null;
+  return { enabled: true as const, ...weeklyInsight({ health: health as never, lab: loadLabResults(labFile), allocation, now }), allocation, safety: SAFETY };
 }
 
 let insightTimer: ReturnType<typeof setInterval> | null = null;

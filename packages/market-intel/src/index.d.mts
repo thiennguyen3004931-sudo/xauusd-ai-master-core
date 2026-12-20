@@ -215,7 +215,18 @@ export function strategyHealthReport(input?: { trades?: Array<Record<string, unk
 // Brain P6 — weekly insight (deterministic).
 export interface BrainInsight {
   version: string; generatedAt: number; headline: string; sections: Array<{ title: string; lines: string[] }>;
-  proposals: Array<{ kind: "PAUSE" | "REDUCE_LOT" | "KEEP_SMALL" | "SHADOW" | "NO_STRATEGY_CHANGE"; strategyId?: string; hypothesisId?: string; text: string }>; text: string;
+  proposals: Array<{ kind: "PAUSE" | "REDUCE_LOT" | "KEEP_SMALL" | "SHADOW" | "NO_STRATEGY_CHANGE" | "PAUSE_IN_REGIME"; strategyId?: string; hypothesisId?: string; regime?: string; text: string }>; text: string;
 }
 export const BRAIN_INSIGHT_VERSION: string;
-export function weeklyInsight(input?: { health?: { strategies: StrategyHealthEntry[] }; lab?: unknown[]; now?: number }): BrainInsight;
+export function weeklyInsight(input?: { health?: { strategies: StrategyHealthEntry[] }; lab?: unknown[]; allocation?: RegimeAllocation | null; now?: number }): BrainInsight;
+
+// Brain M6 — regime allocator (reduce-only, advisory).
+export interface RegimeHalfStats { trades: number; profitFactor: number | null; profitFactorInfinite: boolean; netPnl: number; avgR: number | null }
+export interface RegimeCell { strategyId: string; regime: string; inSample: RegimeHalfStats; outOfSample: RegimeHalfStats; verdict: "KEEP" | "PAUSE_SUGGESTED" | "INSUFFICIENT"; reason: string }
+export interface RegimeAllocation {
+  version: string; rule: { minTradesPerHalf: number; pauseBelowProfitFactor: number }; splitAt: number; cells: RegimeCell[];
+  suggestions: Array<{ strategyId: string; regime: string; riskDirection: "REDUCE"; reason: string }>; note: string;
+}
+export const REGIME_ALLOCATOR_VERSION: string;
+export const ALLOCATOR_RULE: Readonly<{ minTradesPerHalf: number; pauseBelowProfitFactor: number }>;
+export function regimeAllocation(input: { trades?: Array<Record<string, unknown>>; splitAt: number; strategies?: readonly StrategyDeclaration[] }): RegimeAllocation;
