@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { getBrainHealth, getBrainRiskGuard, resumeBrainStrategy } from "../services/market-intel-brain.service";
+import { getBrainHealth, getBrainInsight, getBrainRiskGuard, resumeBrainStrategy } from "../services/market-intel-brain.service";
 
 // Brain: read-only strategy health and risk guard. The only write is the owner lifting a pause
 // (loopback or operator token), which writes the guard file and nothing else.
@@ -24,6 +24,15 @@ router.get("/health", async (_req: Request, res: Response) => {
     res.json(await getBrainHealth());
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Brain health failed." });
+  }
+});
+
+router.get("/insight", async (_req: Request, res: Response) => {
+  try {
+    res.setHeader("cache-control", "no-store");
+    res.json(await getBrainInsight());
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : "Brain insight failed." });
   }
 });
 

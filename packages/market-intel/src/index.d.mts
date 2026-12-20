@@ -211,3 +211,11 @@ export const DEFAULT_STOP_PRICE: number;
 export function tradeR(trade: { r?: number | null; netPnl?: number; volume?: number }, opts?: { stopPrice?: number }): number | null;
 export function expectationFromTrades(trades: Array<{ openedAt: number; r?: number | null; netPnl?: number; volume?: number }>, opts?: { stopPrice?: number }): { avgR: number; maxDrawdownR: number; trades: number } | null;
 export function strategyHealthReport(input?: { trades?: Array<Record<string, unknown>>; backtestTrades?: Array<Record<string, unknown>>; strategies?: readonly StrategyDeclaration[]; now?: number; stopPrice?: number }): StrategyHealthReport;
+
+// Brain P6 — weekly insight (deterministic).
+export interface BrainInsight {
+  version: string; generatedAt: number; headline: string; sections: Array<{ title: string; lines: string[] }>;
+  proposals: Array<{ kind: "PAUSE" | "REDUCE_LOT" | "KEEP_SMALL" | "SHADOW" | "NO_STRATEGY_CHANGE"; strategyId?: string; hypothesisId?: string; text: string }>; text: string;
+}
+export const BRAIN_INSIGHT_VERSION: string;
+export function weeklyInsight(input?: { health?: { strategies: StrategyHealthEntry[] }; lab?: unknown[]; now?: number }): BrainInsight;

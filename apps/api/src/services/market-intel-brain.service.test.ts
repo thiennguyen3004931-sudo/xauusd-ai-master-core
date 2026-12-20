@@ -80,3 +80,18 @@ test("auto risk: off by default; on, it only pauses and recommends; resume needs
     assert.equal(readBrainRiskGuard(guardFile).state?.strategies?.SIDEWAY?.pauseNewEntries, false);
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test("weekly insight is off by default and, on, says no strategy change when every hypothesis failed", async () => {
+  const { getBrainInsight } = await import("./market-intel-brain.service");
+  const { dir, journal, dataset } = tmp();
+  try {
+    assert.equal((await getBrainInsight({ env: {}, journalPath: journal, datasetPath: dataset })).enabled, false);
+    const labFile = path.join(dir, "lab.json");
+    writeFileSync(labFile, JSON.stringify({ results: [{ verdict: "FAIL", hypothesis: { id: "H", title: "t" }, outOfSample: { before: { profitFactor: 0.84 }, after: { profitFactor: 0.98 } }, nullPValue: 0.07, checks: [{ id: "OOS_PF", passed: false }] }] }));
+    const r = await getBrainInsight({ env: { ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED: "true" }, journalPath: journal, datasetPath: dataset, labFile, now: 0 });
+    assert.equal(r.enabled, true);
+    if (!r.enabled) return;
+    assert.ok(r.proposals.some((p) => p.kind === "NO_STRATEGY_CHANGE"));
+    assert.match(r.text, /không tăng rủi ro/);
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});

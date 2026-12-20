@@ -341,6 +341,10 @@ export async function resumeMarketIntelBrainStrategy(strategyId: string): Promis
   }));
 }
 
+export async function getMarketIntelBrainInsight(): Promise<import("./market-intel-types").MarketIntelBrainInsight> {
+  return read(await fetch(`${API_BASE}/api/v1/market-intel/brain/insight`, { cache: "no-store" }));
+}
+
 export async function getMarketIntelJournal(): Promise<import("./market-intel-types").MarketIntelJournalSummary> {
   return read(await fetch(`${API_BASE}/api/v1/market-intel/journal`, { cache: "no-store" }));
 }

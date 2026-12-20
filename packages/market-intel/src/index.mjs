@@ -18,3 +18,4 @@ export { PROPOSALS_FLAG, PROPOSALS_VERSION, isProposalsEnabled, PROPOSAL_PARAMET
 export { TRACKER_VERSION, SCENARIO_LOG_FLAG, SCENARIO_EXPIRY_MS, SCENARIO_COST, QUOTE_MAX_AGE_MS, SCENARIO_MIN_SAMPLE, SCENARIO_BASELINE, isScenarioLogEnabled, isFinalStatus, trackScenario, scenarioContext, sameScenarioLevels, scenarioStats } from "./scenario-tracker.mjs";
 export { STRATEGY_REGISTRY_VERSION, STRATEGY_REGISTRY_FLAG, isStrategyRegistryEnabled, LIFECYCLE, RISK_BEARING_STAGES, MIN_DEMO_TRADES, LOT_STEP, STRATEGIES, strategyById, evidencePasses, canTransition, HEALTH_RULE, classifyHealth, reducedLot, autoRiskAction } from "./strategy-registry.mjs";
 export { BRAIN_HEALTH_VERSION, USD_PER_PRICE_PER_LOT, DEFAULT_STOP_PRICE, tradeR, expectationFromTrades, strategyHealthReport } from "./brain-health.mjs";
+export { BRAIN_INSIGHT_VERSION, weeklyInsight } from "./brain-insight.mjs";

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { getMarketIntelBrainHealth, getMarketIntelBrainRiskGuard, resumeMarketIntelBrainStrategy } from "../api";
+import { getMarketIntelBrainHealth, getMarketIntelBrainInsight, getMarketIntelBrainRiskGuard, resumeMarketIntelBrainStrategy } from "../api";
 import type { BrainHealthStatus, BrainStrategyHealth } from "../market-intel-types";
 
 const STATUS: Record<BrainHealthStatus, { label: string; color: "default" | "success" | "info" | "warning" | "error" }> = {
@@ -16,6 +16,23 @@ function actionText(s: BrainStrategyHealth): string {
   if (s.action.action === "REDUCE_RISK") return `Giảm lot ${s.action.lotBefore} → ${s.action.lotAfter} cho lệnh mới`;
   if (s.action.action === "PAUSE_NEW_ENTRIES") return "Tạm dừng lệnh mới, chuyển về chạy bóng";
   return "Không";
+}
+
+function Insight() {
+  const q = useQuery({ queryKey: ["market-intel-brain-insight"], queryFn: getMarketIntelBrainInsight, retry: false });
+  const d = q.data;
+  if (!d?.enabled) return null;
+  return (
+    <Alert severity="info" sx={{ mt: 1 }}>
+      <Typography variant="subtitle2" fontWeight={800}>Nhận định của bộ não: {d.headline}</Typography>
+      {d.sections.map((s) => (
+        <div key={s.title}>
+          <Typography variant="caption" fontWeight={800}>{s.title}</Typography>
+          {s.lines.map((l) => <Typography key={l} variant="body2">• {l}</Typography>)}
+        </div>
+      ))}
+    </Alert>
+  );
 }
 
 function RiskGuard() {
@@ -56,6 +73,7 @@ export function MarketIntelBrainCard() {
         {data && !data.enabled && <Alert severity="warning" sx={{ mt: 1 }}>Đang tắt. Đặt ZIQ_MARKET_INTEL_STRATEGY_REGISTRY_ENABLED=true cho API rồi khởi động lại API.</Alert>}
         {data?.enabled && (
           <>
+            <Insight />
             <Typography variant="body2" sx={{ mt: 1 }}>
               {data.sources.journalTrades} lệnh trong nhật ký · {data.sources.backtestTrades} lệnh backtest để so sánh
             </Typography>
