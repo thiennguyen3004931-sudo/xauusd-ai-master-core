@@ -27,6 +27,7 @@ import {
 import { fastMoveProfitLockCandidate } from "./phase7c-fast-move-profit-lock.mjs";
 import { checkDailyPnlStopViaControlApi } from "./phase7c-daily-pnl-stop.mjs";
 import { checkBrainRiskGuard } from "./phase7c-brain-risk-guard.mjs";
+import { checkBrainRegimePause } from "./phase7c-brain-regime-pause.mjs";
 import {
   breakEvenSnapshot,
   entryBreakEvenSnapshot,
@@ -934,6 +935,18 @@ async function submitTrendEntry(
   const brainRiskGuard = checkBrainRiskGuard({ strategyId: "TREND" });
   if (brainRiskGuard.blocked) {
     journal("ENTRY_BRAIN_RISK_GUARD_BLOCK", { signalId: signal.id, side: signal.side, entryState, brainRiskGuard });
+    return "REJECTED";
+  }
+
+  // Brain regime pause (owner-enabled via PHASE7C_BRAIN_REGIME_PAUSE_ENABLED, default OFF):
+  // may only block a new TREND entry while the H1/H4 regime is TRANSITION. Fails closed when ON.
+  const brainRegimePause = await checkBrainRegimePause({
+    strategyId: "TREND",
+    loadBars: (timeframe: string, count: number) =>
+      get<Phase7Bar[]>(`/v1/candles/${encodeURIComponent(symbol)}?timeframe=${timeframe}&count=${count}`),
+  });
+  if (brainRegimePause.blocked) {
+    journal("ENTRY_BRAIN_REGIME_PAUSE_BLOCK", { signalId: signal.id, side: signal.side, entryState, brainRegimePause });
     return "REJECTED";
   }
 

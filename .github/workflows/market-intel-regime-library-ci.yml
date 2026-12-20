@@ -16,6 +16,7 @@ on:
       - 'apps/api/src/services/market-intel-brain*.ts'
       - 'apps/api/src/routes/market-intel-brain.route.ts'
       - 'scripts/phase7c-brain-risk-guard*'
+      - 'scripts/phase7c-brain-regime-pause*'
       - 'scripts/run-phase7b-demo-controller.ts'
       - 'scripts/run-phase7c-sideway-controller.mjs'
       - 'apps/api/src/index.ts'
@@ -50,8 +51,8 @@ jobs:
         run: node --test packages/market-intel/test/*.test.mjs
       - name: Report script tests (synthetic CSV, no production classifier)
         run: node --test scripts/market-intel/*.test.mjs
-      - name: Brain risk guard (pause-only, controller wiring contract)
-        run: node --test scripts/phase7c-brain-risk-guard.test.mjs scripts/phase7c-management-constants-inventory.test.mjs
+      - name: Brain risk guard and regime pause (block-only, controller wiring contract)
+        run: node --test scripts/phase7c-brain-risk-guard.test.mjs scripts/phase7c-brain-regime-pause.test.mjs scripts/phase7c-management-constants-inventory.test.mjs
 
   api-snapshot:
     name: Market intel API snapshot, journal and proposals (flags, synthetic data)
